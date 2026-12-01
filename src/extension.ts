@@ -3,10 +3,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { createHash, randomBytes, randomUUID } from 'crypto';
-import { Checklist, ChecklistStore, stillOpen } from './model';
-import { createWindowServer, WindowServer } from './windowServer';
+import { ChatRef, Checklist, ChecklistStore, stillOpen } from './model';
+import { Chats, chatLabel, isSessionId, keyOf } from './chats';
+import { createWindowServer, SessionInfo, WindowServer } from './windowServer';
 import { ENV_WINDOW, ROOT, readWindows, removeWindow, writeWindow } from './registry';
-import { Panels, Routes, VIEW_TYPE } from './panels';
+import { Panels, Routes, tabTitle, VIEW_TYPE } from './panels';
 import { ChecklistTree } from './sidebar';
 import { startUpdater } from './updater';
 import { Saver } from './saver';
@@ -161,11 +162,82 @@ export async function activate(ctx: vscode.ExtensionContext) {
     vscode.window.showInformationMessage('Copied. Paste it into the Claude chat and press Enter (Claude also sees it the next time it reads the checklist).');
   };
 
+  /* ---------- the chat each checklist belongs to ---------- */
+  // Named from Claude Code's own files, so several chats' checklists can be told apart, and marked
+  // when the chat has ended, since nothing shared there reaches Claude any more.
+  const chats = new Chats();
+  /** Whether the checklist's chat process is running; undefined when that can't be told (the example, the Claude Code mod). */
+  const processRunning = (c: Checklist): boolean | undefined => {
+    // A chat in the Claude Code mod has no process to look at (also when it took over a checklist from an ended chat).
+    if (c.sessionId.startsWith('demo-') || isSessionId(c.sessionId)) return undefined;
+    const pid = ws?.sessions.get(c.sessionId)?.ancestors[0] ?? c.chat?.pid ?? keyOf(c.sessionId)?.pid;
+    if (pid === undefined) return undefined;
+    return chats.isRunning(c.chat?.pid === pid && c.chat.procStart ? { pid, procStart: c.chat.procStart } : { pid });
+  };
+  /** Whether the checklist's chat is open: its process, or the same chat running again in a new one (it gets the checklist back on its next call). */
+  const chatRunning = (c: Checklist): boolean | undefined => {
+    const own = processRunning(c);
+    if (own === false && c.chat?.session && chats.runningSession(c.chat.session)) return true;
+    return own;
+  };
+  // A chat resumed, or restarted with VS Code, runs in a new process, so it calls with a new name. Give it back
+  // the checklist its Claude Code session had, rather than starting another.
+  const backToItsChat = (sessionId: string, s: SessionInfo) => {
+    const pid = s.ancestors[0];
+    if (pid === undefined || isSessionId(sessionId)) return;
+    const mine = store.forSession(sessionId);
+    if (mine && !mine.closed) return;
+    const session = chats.running(pid)?.sessionId;
+    const old = session && store.all().find((c) => c.sessionId !== sessionId && c.chat?.session === session && processRunning(c) === false);
+    if (!old) return;
+    log(`"${old.title}" goes to its chat again, now running as process ${pid}.`);
+    store.moveToSession(old.id, sessionId);
+    refreshChat(old);
+  };
+  const chatView = (c: Checklist) => ({ name: chatLabel(c.chat), ended: chatRunning(c) === false });
+  /** Last shown: a change redraws the checklist. */
+  const shownChat = new Map<string, string>();
+  const refreshChat = (c: Checklist) => {
+    if (c.sessionId.startsWith('demo-')) return;
+    const fromCall = ws?.sessions.get(c.sessionId)?.ancestors[0];
+    const key = keyOf(c.sessionId);
+    let ref: ChatRef | undefined;
+    // A chat in the Claude Code mod: named by its session, which is what it goes by.
+    if (isSessionId(c.sessionId)) {
+      const name = chats.title(c.sessionId) ?? (c.chat?.session === c.sessionId ? c.chat.name : undefined);
+      if (name) ref = { session: c.sessionId, name };
+    } else if (fromCall !== undefined) ref = chats.lookup(fromCall, c.chat);
+    else if (c.chat?.pid !== undefined) ref = chats.lookup(c.chat.pid, c.chat);
+    // Saved by an older version: only its name for the chat says which process it was.
+    else if (key) ref = chats.lookup(key.pid, undefined, key.cwd);
+    if (ref) store.setChat(c.id, ref);
+    const view = JSON.stringify(chatView(c));
+    if (shownChat.get(c.id) !== view) {
+      shownChat.set(c.id, view);
+      panels.update(c);
+      tree.refresh();
+    }
+  };
+  const refreshChats = () => {
+    for (const c of store.all()) {
+      try {
+        refreshChat(c);
+      } catch (e) {
+        log(`Could not look up the chat of "${c.title}": ${e}`);
+      }
+    }
+  };
+
   /* ---------- UI ---------- */
   const panels = new Panels(
     store,
     ctx.extensionUri,
-    { routes, sendNow, locked: (c) => (store.lockedFor(c) ? 'Your checklists are in the Claude Code mod now, so this one is read-only here.' : undefined) },
+    {
+      routes,
+      sendNow,
+      chat: chatView,
+      locked: (c) => (store.lockedFor(c) ? 'Your checklists are in the Claude Code mod now, so this one is read-only here.' : undefined),
+    },
     images
   );
   panelsRef = panels;
@@ -175,7 +247,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
       deserializeWebviewPanel: async (p, state) => panels.restore(p, state),
     })
   );
-  const tree = new ChecklistTree(store, panels);
+  const tree = new ChecklistTree(store, panels, chatView);
   const view = vscode.window.createTreeView('checklistBridge.list', { treeDataProvider: tree });
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   status.command = 'checklistBridge.pick';
@@ -222,6 +294,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
         .showInformationMessage(`Claude asked: ${e.question}${(e.added ?? 1) > 1 ? ` (+${(e.added ?? 1) - 1} more)` : ''}`, 'Show')
         .then((pick) => pick && panels.show(c, { focus: true }));
     }
+    // Claude is in its chat right now: a good moment to pick up a new name for the chat.
+    if (e.kind === 'created' || e.kind === 'tasks-added' || e.kind === 'asked') refreshChat(c);
     panels.update(c);
     refreshChrome();
   });
@@ -229,7 +303,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
 
   /* ---------- server + registration ---------- */
   const token = randomBytes(24).toString('hex');
-  ws = createWindowServer(store, token, log);
+  ws = createWindowServer(store, token, log, backToItsChat);
   const server = ws.server;
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const port = (server.address() as { port: number }).port;
@@ -254,6 +328,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
     if (changed) panels.refreshAll();
   };
   ws.onSessionsChange(() => {
+    refreshChats();
     panels.refreshAll();
     matchTerminals();
   });
@@ -262,7 +337,12 @@ export async function activate(ctx: vscode.ExtensionContext) {
     vscode.window.onDidCloseTerminal(() => matchTerminals())
   );
   // Forget chats whose Claude has exited, so their Send now falls back to Copy for chat.
-  const pruneTimer = setInterval(() => ws?.prune(), 20_000);
+  // Also notices chats that ended, or were renamed.
+  const pruneTick = process.env.CHECKLIST_BRIDGE_TEST === '1' ? Number(process.env.CHECKLIST_BRIDGE_PRUNE_TICK_MS) || 20_000 : 20_000;
+  const pruneTimer = setInterval(() => {
+    ws?.prune();
+    refreshChats();
+  }, pruneTick);
   ctx.subscriptions.push({ dispose: () => clearInterval(pruneTimer) });
   // End "away" when the time the user gave runs out. Claude is not woken for this: an idle chat's cache
   // has usually expired by then, so waking it would cost the user. It finds out on its next read.
@@ -484,7 +564,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
       const pick = await vscode.window.showQuickPick(
         lists.map((c) => ({
           label: c.title,
-          description: `${c.tasks.filter((t) => !t.shared).length} to do`,
+          description: [`${c.tasks.filter((t) => !t.shared).length} to do`, chatView(c).name, chatView(c).ended && '(chat ended)'].filter(Boolean).join('  '),
           detail: c.folder || undefined,
           id: c.id,
         })),
@@ -627,27 +707,32 @@ export async function activate(ctx: vscode.ExtensionContext) {
   // Bring back checklists that were showing before the reload. VS Code hands most tabs back
   // itself (see the serializer above), so give it a moment and open only the ones still missing.
   refreshChrome();
+  refreshChats();
   if (store.all().some((c) => !c.sessionId.startsWith('demo-'))) vscode.commands.executeCommand('setContext', 'checklistBridge.claudeUsed', true);
   // Open a tab for each of these checklists that should have one.
   const reopenTabs = (lists: Checklist[]) => {
     // VS Code may only hand a background tab back when it's clicked, so don't open a second
     // tab for a checklist that still has one waiting in the tab bar.
     // Tabs only carry a title, so count them: with two checklists named the same and one tab
-    // waiting, the other one still gets opened.
-    const waiting = new Map<string, number>();
+    // waiting, the other one still gets opened. A tab is named after the checklist and its chat, and
+    // the chat's name may have changed since the tab was (or an older version named it by the checklist alone).
+    const waiting: string[] = [];
     for (const t of (vscode.window.tabGroups?.all ?? []).flatMap((g) => g.tabs))
-      if (String((t.input as { viewType?: string } | undefined)?.viewType ?? '').endsWith(VIEW_TYPE))
-        waiting.set(t.label, (waiting.get(t.label) ?? 0) + 1);
+      if (String((t.input as { viewType?: string } | undefined)?.viewType ?? '').endsWith(VIEW_TYPE)) waiting.push(t.label);
+    const take = (c: Checklist) => {
+      const exact = waiting.indexOf(tabTitle(c, chatView(c).name));
+      const i = exact >= 0 ? exact : waiting.findIndex((l) => l === c.title || l.startsWith(`${c.title} · `));
+      if (i >= 0) waiting.splice(i, 1);
+      return i >= 0;
+    };
     // Tabs of checklists we have open are not waiting for anything.
     for (const id of panels.openIds()) {
-      const t = store.get(id)?.title;
-      if (t && waiting.get(t)) waiting.set(t, waiting.get(t)! - 1);
+      const c = store.get(id);
+      if (c) take(c);
     }
     for (const c of lists) {
       if (c.hidden || c.closed || panels.isOpen(c.id)) continue;
-      const n = waiting.get(c.title) ?? 0;
-      if (n > 0) waiting.set(c.title, n - 1);
-      else panels.show(c);
+      if (!take(c)) panels.show(c);
     }
   };
   const reopen = setTimeout(() => reopenTabs(store.all()), 1500);

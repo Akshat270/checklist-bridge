@@ -197,6 +197,9 @@ While you're away, the card shows the time left with a bar that shrinks. Press *
 ## The checklist in detail
 
 - **One checklist per chat.** Each chat's checklist opens in the VS Code window where that chat is running. Two agents in the same window get two separate checklists.
+- **Every checklist names its chat.** The tab, the top of the checklist and the sidebar list show the chat's title, or the name you gave it with `/rename`. A chat with no title yet is shown by when it started.
+- **Closed chats are marked.** When a chat ends, its checklist says so at the top and the sidebar list shows *(chat ended)*. Nothing you share there reaches Claude.
+- **A reopened chat keeps its checklist.** Resume a chat, or reload VS Code, and the chat gets its checklist back, with everything you shared.
 - **The next task stands out.** It's already open and highlighted, in its place: first among the tasks without a group, or inside its own group. An urgent task becomes the next task and turns it red. If the next task is in a group you collapsed, the group opens; after you share a task, the panel scrolls to the next one. Everything else is a one-line row you can click to open.
 - **Share tasks one at a time.** Tick a task, optionally add a note or screenshots (paste, drag in, or click the picture icon in the note box), and press **Share**. Tick several and **Share all**. You can also share a task as *not done*, with a note saying what went wrong.
 - **Claude only sees what you share.** The progress bar counts shared tasks only. Shared tasks move to **Shared with Claude**, which shows whether Claude has read each one. **Take back** hides a task from Claude again so you can change it.
