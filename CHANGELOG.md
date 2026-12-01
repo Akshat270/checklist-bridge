@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Finished checklists put themselves away.** When nothing is left for you to do on a checklist and nothing has happened on it for a week, its tab closes. It stays in the **Claude checklists** list. If it's still untouched a week later, it's closed for good. Open it again and it stays until you close it, and anything new on it starts the wait again.
+
 ## 0.8.0
 - **Use it without VS Code.** Checklist Bridge now also comes as a mod for Claude Code, so the checklist shows in a pane next to the chat in the terminal or the Claude desktop app. Install it with `/plugin install checklist-bridge --marketplace Akshat270/checklist-bridge`.
 - The mod's checklist has a new look: actions at the top, framed cards, a key bar at the bottom, and a **copy** button for commands. For a light terminal, set **Colors** to `light` in `/config`.

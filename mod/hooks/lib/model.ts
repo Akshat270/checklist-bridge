@@ -98,6 +98,8 @@ export interface Checklist {
   awayMidnight?: number;
   /** How long the user said they would be away, for the panel's bar. */
   awayMs?: number;
+  /** Hidden because nothing was left to do for a while (`hiddenAt`); closed a week later. `kept`: the user opened it again. */
+  tidy?: { hiddenAt: number; kept?: boolean };
 }
 
 export interface CallMeta { cwd?: string; client?: string }
@@ -697,6 +699,37 @@ export class ChecklistStore {
     c.closed = true;
     c.awayUntil = c.awayLabel = c.awayMs = c.awayMidnight = undefined;
     this.emit({ checklist: c, kind: 'closed' });
+  }
+
+  /**
+   * Put away checklists with nothing left to do: hidden once nothing has happened on them for `idleMs`, closed
+   * TIDY_CLOSE_MS after that. Something new (Claude adds or reads, the user shares) starts the wait again; one
+   * the user opened again is left alone until then. Returns what it hid and closed.
+   */
+  tidy(idleMs: number, now = Date.now()): { hidden: Checklist[]; closed: Checklist[] } {
+    const out = { hidden: [] as Checklist[], closed: [] as Checklist[] };
+    if (!(idleMs > 0)) return out;
+    for (const c of this.all()) {
+      if (c.sessionId.startsWith('demo-') || this.lockedFor(c) || this.isAway(c, now)) continue;
+      const before = JSON.stringify(c.tidy);
+      if (c.tidy && lastActivity(c) > c.tidy.hiddenAt) c.tidy = undefined;
+      const u = this.unread(c);
+      const finished = !stillOpen(c) && !u.tasks.length && !u.questions.length;
+      if (finished && !c.tidy && now - lastActivity(c) >= idleMs) {
+        c.tidy = { hiddenAt: now };
+        if (!c.hidden) out.hidden.push(c);
+        c.hidden = true;
+      } else if (finished && c.tidy && !c.tidy.kept) {
+        if (!c.hidden) c.tidy.kept = true;
+        else if (now - c.tidy.hiddenAt >= TIDY_CLOSE_MS) {
+          this.close(c.id);
+          out.closed.push(c);
+          continue;
+        }
+      }
+      if (JSON.stringify(c.tidy) !== before) this.emit({ checklist: c, kind: 'updated' });
+    }
+    return out;
   }
 
   /** Forget closed checklists after a while (they are kept briefly so Claude can be told). */
@@ -1308,6 +1341,18 @@ export function userMidnightBefore(end: number, time: string): number | undefine
 /** "tomorrow " while the away ends after the user's next midnight and that midnight hasn't come yet, else "". */
 export function awayDay(c: Checklist, now = Date.now()): string {
   return c.awayMidnight && now < c.awayMidnight ? 'tomorrow ' : '';
+}
+
+/** How long a checklist with nothing to do stays quiet before it is hidden, and then stays hidden before it is closed. */
+export const TIDY_HIDE_MS = 7 * 24 * 3600_000;
+export const TIDY_CLOSE_MS = 7 * 24 * 3600_000;
+
+/** When anything last happened on the checklist: Claude added or read something, or the user shared or answered. */
+export function lastActivity(c: Checklist): number {
+  let at = Math.max(c.createdAt, c.lastReadAt ?? 0);
+  for (const t of c.tasks) at = Math.max(at, t.addedAt, t.shared?.at ?? 0, t.seenAt ?? 0);
+  for (const q of c.questions) at = Math.max(at, q.addedAt, q.answer?.at ?? 0, q.seenAt ?? 0, q.retired?.at ?? 0);
+  return at;
 }
 
 /** What is still waiting on the user, for the question before a checklist is closed. Empty if nothing is. */

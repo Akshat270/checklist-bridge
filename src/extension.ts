@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { createHash, randomBytes, randomUUID } from 'crypto';
-import { Checklist, ChecklistStore, stillOpen } from './model';
+import { Checklist, ChecklistStore, stillOpen, TIDY_HIDE_MS } from './model';
 import { createWindowServer, WindowServer } from './windowServer';
 import { ENV_WINDOW, ROOT, readWindows, removeWindow, writeWindow } from './registry';
 import { Panels, Routes, VIEW_TYPE } from './panels';
@@ -275,6 +275,22 @@ export async function activate(ctx: vscode.ExtensionContext) {
     }
   }, awayTick);
   ctx.subscriptions.push({ dispose: () => clearInterval(awayTimer) });
+  // Put away checklists with nothing left to do, so finished ones don't pile up: hidden after a quiet week, closed a week later.
+  const testing = process.env.CHECKLIST_BRIDGE_TEST === '1';
+  const tidyAfter = (testing && Number(process.env.CHECKLIST_BRIDGE_TIDY_IDLE_MS)) || TIDY_HIDE_MS;
+  const tidyUp = () => {
+    try {
+      const { hidden, closed } = store.tidy(tidyAfter);
+      for (const c of hidden) panels.hide(c.id);
+      if (hidden.length) log(`Hid ${hidden.length} checklist(s) with nothing left to do: ${hidden.map((c) => c.title).join(', ')}`);
+      if (closed.length) log(`Closed ${closed.length} checklist(s) hidden a week with nothing to do: ${closed.map((c) => c.title).join(', ')}`);
+    } catch (e) {
+      log(`Could not put away finished checklists: ${e}`);
+    }
+  };
+  const tidyTick = (testing && Number(process.env.CHECKLIST_BRIDGE_TIDY_TICK_MS)) || 3600_000;
+  const tidyTimer = setInterval(tidyUp, tidyTick);
+  ctx.subscriptions.push({ dispose: () => clearInterval(tidyTimer) });
   let focusedAt = vscode.window.state.focused ? Date.now() : 0;
   let onFocus = () => {}; // set below, once switching to the Claude Code mod is set up
   const register = () => {
@@ -650,7 +666,10 @@ export async function activate(ctx: vscode.ExtensionContext) {
       else panels.show(c);
     }
   };
-  const reopen = setTimeout(() => reopenTabs(store.all()), 1500);
+  const reopen = setTimeout(() => {
+    reopenTabs(store.all());
+    tidyUp(); // once the tabs are back, so the ones it hides have their tab closed
+  }, 1500);
   ctx.subscriptions.push({ dispose: () => clearTimeout(reopen) });
   // After a reload the old window may still hold its checklists for a moment. Keep looking, and take
   // each one as soon as it is free, so a checklist never goes missing because we asked too early.
