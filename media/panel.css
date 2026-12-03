@@ -493,3 +493,11 @@ svg { display: block; flex: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------------- which chat this is ---------------- */
+.chatline { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; color: var(--ink-3, var(--ink-2)); }
+.chatline[hidden] { display: none; }
+.chatline .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; }
+.chatline .dot.on { background: var(--accent); box-shadow: none; }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.linkbtn[hidden] { display: none; }

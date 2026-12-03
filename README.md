@@ -171,6 +171,10 @@ When Claude needs a decision that doesn't have to happen right now, like which p
 - Pick an option (or several, if Claude allows it), or choose **Something else** and type your own answer. Add a note or screenshots if you like, then press **Share answer**.
 - Claude sees your answer the next time it reads the checklist. To hand it over straight away, press **Send now**.
 
+### Which chat a checklist belongs to
+
+Each checklist belongs to one Claude chat. The sidebar shows **● chat connected** or **○ no chat**, and the top of the checklist says the same, with the chat's name when there is one. When you close VS Code and open it again, resume the chat in Claude Code: it gets its checklist back. If a checklist shows **no chat**, press **Connect to a chat…** and pick the chat it should belong to.
+
 ### How "Send now" reaches Claude
 
 | Where Claude is running | What Send now does |

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **Fixed:** a checklist no longer loses its chat when VS Code is closed and opened again. When you resume a chat, it gets its own checklist back instead of starting a new, empty one.
+- **New:** you can now see which chat each checklist belongs to. The sidebar and the top of each checklist say whether its chat is connected. The chat's name is shown when Claude Code gives one.
+- **New:** if a checklist has lost its chat, press **Connect to a chat…** (in the sidebar or at the top of the checklist) and pick a running chat for it.
+
 ## 0.8.1
 - **Fixed:** you can now select and copy the text of a task or question. Selecting it no longer opens or closes the task.
 

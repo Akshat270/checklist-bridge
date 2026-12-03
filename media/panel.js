@@ -6,6 +6,7 @@
 
   let list = null;
   let routes = { waiting: false, channel: false, terminal: false };
+  let chat; // whether this checklist's Claude chat is connected: { live, name, how }
   // Why this checklist is read-only right now (it is with the Claude Code mod), or '' when it isn't.
   let locked = '';
   const qDrafts = {}; // qid -> { picks, other, note } as typed here
@@ -863,6 +864,15 @@
     $('#folder-name').textContent = list.folder;
     $('#folder').hidden = !list.folder;
     const liveQs = list.questions.filter((q) => !q.retired).length;
+    // Which Claude chat this checklist belongs to, and whether it is connected right now.
+    $('#chatline').hidden = !chat;
+    if (chat) {
+      $('#chat-dot').className = 'dot' + (chat.live ? ' on' : '');
+      $('#chat-text').textContent = chat.live
+        ? `${chat.name ? `Chat "${chat.name}"` : 'Chat'} connected. ${chat.how ? chat.how[0].toUpperCase() + chat.how.slice(1) + '.' : ''}`
+        : `No chat connected${chat.name ? ` (was "${chat.name}")` : ''}.`;
+      $('#chat-fix').hidden = chat.live || !!locked;
+    }
     $('#task-count').textContent = [list.tasks.length && plural(list.tasks.length, 'task', 'tasks'), liveQs && plural(liveQs, 'question', 'questions')].filter(Boolean).join(', ');
 
     steps = stepsOf(list);
@@ -1210,7 +1220,7 @@
           <button class="icon-btn" id="hide" title="Hide. Show it again from the Claude checklists sidebar." aria-label="Hide checklist">${I.hide}</button>
           <button class="icon-btn" id="close" title="Close this checklist for good" aria-label="Close checklist">${I.close}</button>
         </div>
-        <div class="sub"><span class="folder" id="folder">${I.folder}<span id="folder-name"></span></span><span id="task-count"></span></div>
+        <div class="sub"><span class="folder" id="folder">${I.folder}<span id="folder-name"></span></span><span id="task-count"></span><span class="chatline" id="chatline" hidden><span class="dot" id="chat-dot" aria-hidden="true"></span><span id="chat-text"></span><button class="linkbtn" id="chat-fix" hidden>Connect to a chat…</button></span></div>
       </header>
       <div class="waiting" id="waiting" hidden role="status"><span class="pulse"></span>Claude is waiting for you. Whatever you share reaches it right away.</div>
       <div class="locked" id="locked" hidden role="status"><span id="locked-text"></span><button class="btn small" id="unlock">Switch back to VS Code</button></div>
@@ -1223,6 +1233,7 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 
   $('#away-btn').onclick = toggleAway;
+  $('#chat-fix').onclick = () => post({ type: 'reconnect' });
   $('#unlock').onclick = () => post({ type: 'unlock' });
   $('#hide').onclick = () => post({ type: 'hide' });
   // Before asking about closing, the window has this panel send what isn't saved yet (an answer typed a moment ago).
@@ -1256,6 +1267,7 @@
         saveUi();
       }
       routes = m.routes || routes;
+      chat = m.chat;
       locked = m.locked || '';
       awayGot = Date.now();
       render();

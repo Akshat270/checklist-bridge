@@ -2,7 +2,7 @@
 // waits here (checklist_wait), and long-polls here for pushed updates (channels).
 import * as http from 'http';
 import { timingSafeEqual } from 'crypto';
-import { ChecklistStore, ToolResult } from './model';
+import { ChecklistStore, ChatInfo, ToolResult } from './model';
 
 export interface SessionInfo {
   /** Process ids from the connector's parent upwards (Claude Code, its shell, terminal...). */
@@ -12,6 +12,10 @@ export interface SessionInfo {
   /** The connector is currently long-polling for pushes (channel delivery is live). */
   polling: boolean;
   lastCall: number;
+  /** Who the chat is (its Claude Code id and name), once its connector has said. */
+  chat?: ChatInfo;
+  /** The folder the chat works in. */
+  cwd?: string;
   /** When the chat last called or polled. */
   lastSeen: number;
 }
@@ -170,6 +174,17 @@ export function createWindowServer(store: ChecklistStore, token: string, log: (s
         s.ancestors = msg.process.ancestors.filter((n: unknown) => Number.isInteger(n)).slice(0, 16);
         s.channel = msg.process.channel === true;
       }
+      const chat = msg.chat;
+      if (chat && typeof chat.id === 'string' && chat.id && chat.id.length <= 200) {
+        const name = typeof chat.name === 'string' && chat.name ? chat.name.slice(0, 120) : undefined;
+        const info: ChatInfo = { id: chat.id, name };
+        if (s.chat?.id !== info.id || s.chat?.name !== info.name) {
+          s.chat = info;
+          changed();
+        }
+        if (store.attachChat(msg.sessionId, info)) changed();
+      }
+      if (typeof msg.cwd === 'string') s.cwd = msg.cwd.slice(0, 1000);
       const send = (obj: object) => {
         if (res.writableEnded || res.destroyed) return;
         res.writeHead(200, { 'Content-Type': 'application/json' });

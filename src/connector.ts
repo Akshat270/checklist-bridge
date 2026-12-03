@@ -3,8 +3,11 @@
 // It is also a Claude Code *channel*, so "Send now" in VS Code can push updates into the chat.
 import * as http from 'http';
 import * as readline from 'readline';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { execFile } from 'child_process';
-import { TOOLS, SERVER_INSTRUCTIONS, ToolResult } from './model';
+import { TOOLS, SERVER_INSTRUCTIONS, ToolResult, ChatInfo } from './model';
 import { pickWindow, readWindows, WindowInfo } from './registry';
 
 const VERSION = '0.4.5';
@@ -13,6 +16,31 @@ const cwd = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 // One checklist per chat: the parent process is the Claude Code session that spawned us,
 // so its PID stays the same if Claude Code restarts this connector mid-chat.
 const sessionId = `${process.env.CHECKLIST_BRIDGE_SESSION ?? ''}${process.ppid}-${cwd}`;
+/**
+ * Who this chat is, as Claude Code knows it: its own id and name. The process id above changes every time
+ * the chat is resumed (after VS Code was closed, say); this does not, so the window can give the chat its
+ * checklist back. Read from Claude Code's record of its running chats, keyed by the process that started us. The CLAUDE_CODE_SESSION_ID variable is not used: a Claude started from inside another chat inherits it, and two chats would share one checklist.
+ */
+let chatCache: { at: number; chat?: ChatInfo } | undefined;
+function readChat(): ChatInfo | undefined {
+  if (chatCache && Date.now() - chatCache.at < 10_000) return chatCache.chat;
+  let chat: ChatInfo | undefined;
+  const dirs = [process.env.CLAUDE_CONFIG_DIR, path.join(os.homedir(), '.claude')].filter(Boolean) as string[];
+  for (const d of dirs) {
+    try {
+      const rec = JSON.parse(fs.readFileSync(path.join(d, 'sessions', `${process.ppid}.json`), 'utf8'));
+      if (rec && typeof rec.sessionId === 'string' && rec.sessionId) {
+        chat = { id: rec.sessionId, name: typeof rec.name === 'string' && rec.name ? rec.name : undefined };
+        break;
+      }
+    } catch {
+      /* not there */
+    }
+  }
+  chatCache = { at: Date.now(), chat };
+  return chat;
+}
+
 let client = 'claude';
 let current: WindowInfo | undefined;
 
@@ -69,14 +97,14 @@ async function detectProcess(): Promise<void> {
   log(`Process chain ${ancestors.join(' > ')}${channel ? ' (channels on)' : ''}`);
   if (channel) pollLoop();
   // Tell the window right away, so "Send now" knows how to reach this chat before the next tool call.
-  const w = windowFor(new Set());
-  if (w) post(w, '/call', { sessionId, cwd, client, tool: '__hello', process: procInfo }, 5000).catch(() => {});
+  greeted = '';
+  void greet();
 }
 
 /* ------------------------------------------------------------ talking to the VS Code window */
 
 function post(w: WindowInfo, path: string, body: object, timeoutMs: number, signal?: AbortSignal): Promise<any> {
-  const data = JSON.stringify(body);
+  const data = JSON.stringify({ chat: readChat(), ...body });
   return new Promise((resolve, reject) => {
     const req = http.request(
       {
@@ -170,6 +198,25 @@ async function call(tool: string, args: any, signal?: AbortSignal): Promise<Tool
     ],
   };
 }
+
+/**
+ * Tell the window who this chat is, and again whenever the window is a different one or has restarted
+ * (a reload forgets every chat), so the sidebar and "Send now" know this chat without waiting for its next call.
+ */
+let greeted = '';
+async function greet() {
+  const w = windowFor(new Set());
+  if (!w) return;
+  const key = `${w.windowId}:${w.pid}:${w.port}`;
+  if (key === greeted) return;
+  try {
+    await post(w, '/call', { sessionId, cwd, client, tool: '__hello', process: procInfo }, 5000);
+    greeted = key;
+  } catch {
+    /* try again next time */
+  }
+}
+setInterval(() => void greet(), 10_000).unref();
 
 /* ------------------------------------------------------------ channel: pushes from "Send now" */
 

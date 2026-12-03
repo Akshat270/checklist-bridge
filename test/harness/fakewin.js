@@ -47,14 +47,14 @@ const vscode = {
     showInformationMessage: async (m) => (say({ log: `[${name}] NOTIFY ${m}` }), /^Use Checklist Bridge inside Claude Code/.test(m) ? 'Switch' : undefined),
     // CB_DIALOG_MS: how long the user takes to answer a question (to test what happens meanwhile).
     showWarningMessage: async (m, o) => (say({ log: `[${name}] WARN ${m}`, warn: m, detail: o?.detail }), await new Promise((r) => setTimeout(r, Number(process.env.CB_DIALOG_MS) || 0)), /^Close /.test(m) ? 'Close checklist' : undefined),
-    showQuickPick: async () => undefined,
+    showQuickPick: async (items) => (process.env.CB_PICK_FIRST ? (await items)[0] : undefined),
     withProgress: async (o, task) => { say({ log: `[${name}] PROGRESS ${o.title}` }); return task(); },
     createTerminal: () => ({ show() {}, sendText: (t) => say({ log: `[${name}] TERMINAL ${t}` }) }),
     registerWebviewPanelSerializer: (t, ser) => ((serializer = ser), noop),
     createWebviewPanel: (type, title) => {
       const msg = new EventEmitter(), disp = new EventEmitter();
       const p = {
-        title, webview: { options: {}, cspSource: 'x', asWebviewUri: (u) => u, onDidReceiveMessage: msg.event, postMessage: async (m) => { if (m.type === 'state') { p.state = m.list; p.routes = m.routes; say({ state: m, title: p.title }); } else say({ webMsg: m, title: p.title }); if (m.type === 'flush') setTimeout(() => { for (const x of p.unsaved || []) msg.fire(x); p.unsaved = []; msg.fire({ type: 'flushed', n: m.n }); }, Number(process.env.CB_FLUSH_MS) || 20); return true; }, set html(v) { setTimeout(() => msg.fire({ type: 'ready' })); } },
+        title, webview: { options: {}, cspSource: 'x', asWebviewUri: (u) => u, onDidReceiveMessage: msg.event, postMessage: async (m) => { if (m.type === 'state') { p.state = m.list; p.routes = m.routes; p.chat = m.chat; say({ state: m, title: p.title }); } else say({ webMsg: m, title: p.title }); if (m.type === 'flush') setTimeout(() => { for (const x of p.unsaved || []) msg.fire(x); p.unsaved = []; msg.fire({ type: 'flushed', n: m.n }); }, Number(process.env.CB_FLUSH_MS) || 20); return true; }, set html(v) { setTimeout(() => msg.fire({ type: 'ready' })); } },
         onDidDispose: disp.event, reveal() {}, dispose() { if (p.gone) return; p.gone = true; disp.fire(); say({ panelClosed: p.title }); },
         user: (m) => msg.fire(m),
       };
@@ -87,7 +87,7 @@ process.on('message', (m) => {
   // The user adds or removes workspace folders: m.folders is the window's folders after.
   if (m.cmd === 'folders') { vscode.workspace.workspaceFolders = m.folders.map((f) => ({ uri: { fsPath: f }, name: path.basename(f) })); folderListeners.forEach((f) => f({})); setTimeout(() => say({ done: 1 }), 100); }
   if (m.cmd === 'focus') { vscode.window.state.focused = true; focusListeners.forEach((f) => f({ focused: true })); }
-  if (m.cmd === 'panels') say({ panels: panels.filter((p) => !p.gone).map((p) => ({ title: p.title, away: !!p.state?.away, awayLeft: p.state?.awayLeft, awayLabel: p.state?.awayLabel, awayMs: p.state?.awayMs, id: p.state?.id, routes: p.routes, questions: (p.state?.questions || []).map((q) => ({ id: q.id, answered: !!q.answer, seen: !!q.seenAt, pushed: !!q.pushedAt, retired: !!q.retired })), tasks: (p.state?.tasks || []).map((t) => t.id + (t.shared ? '*' : '')) })) });
+  if (m.cmd === 'panels') say({ panels: panels.filter((p) => !p.gone).map((p) => ({ title: p.title, away: !!p.state?.away, awayLeft: p.state?.awayLeft, awayLabel: p.state?.awayLabel, awayMs: p.state?.awayMs, id: p.state?.id, routes: p.routes, chat: p.chat, questions: (p.state?.questions || []).map((q) => ({ id: q.id, answered: !!q.answer, seen: !!q.seenAt, pushed: !!q.pushedAt, retired: !!q.retired })), tasks: (p.state?.tasks || []).map((t) => t.id + (t.shared ? '*' : '')) })) });
   if (m.cmd === 'addTerminal') { const t = { name: 'claude', processId: Promise.resolve(m.pid), show() {}, sendText: (x) => say({ termText: x }) }; terminals.push(t); termOpen.forEach((fn) => fn(t)); setTimeout(() => say({ done: 1 }), 300); }
   // What the panel holds back and sends only when asked to flush (typing not saved yet), like the real panel.
   if (m.cmd === 'unsaved') { panels.find((x) => !x.gone && x.title === m.title).unsaved = m.msgs; say({ done: 1 }); }

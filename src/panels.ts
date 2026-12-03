@@ -11,8 +11,13 @@ export interface ImageSource {
 
 /** How "Send now" can reach a chat right now. */
 export interface Routes { waiting: boolean; channel: boolean; terminal: boolean }
+/** Whether a checklist's chat is connected to this window. */
+export interface ChatStatus { live: boolean; name?: string; how?: string }
 export interface PanelHooks {
   routes(c: Checklist): Routes;
+  chat?(c: Checklist): ChatStatus | undefined;
+  /** Pick another chat for a checklist whose own is gone. */
+  reconnect?(c: Checklist): Promise<void>;
   sendNow(c: Checklist): Promise<void>;
   /** Why checklists can't be changed here right now (they are with the Claude Code mod), if they can't. */
   locked?(c: Checklist | undefined): string | undefined;
@@ -59,7 +64,7 @@ export class Panels {
       if (c.awayMidnight) list.awayMidnightLeft = c.awayMidnight - Date.now();
     }
     // While the checklists are with the Claude Code mod, the panel shows read-only and says why.
-    return { type: 'state', list, routes: this.hooks.routes(c), locked: this.hooks.locked?.(c) };
+    return { type: 'state', list, routes: this.hooks.routes(c), chat: this.hooks.chat?.(c), locked: this.hooks.locked?.(c) };
   }
 
   /** Re-send state to every visible panel (e.g. when how to reach a chat changes). */
@@ -258,6 +263,11 @@ export class Panels {
       case 'unshareAnswer':
         s.unshareAnswer(id, m.qid);
         break;
+      case 'reconnect': {
+        const c = s.get(id);
+        if (c) await this.hooks.reconnect?.(c);
+        break;
+      }
       case 'sendNow': {
         const c = s.get(id);
         if (c) await this.hooks.sendNow(c);

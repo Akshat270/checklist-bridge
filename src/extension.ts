@@ -6,7 +6,7 @@ import { createHash, randomBytes, randomUUID } from 'crypto';
 import { Checklist, ChecklistStore, stillOpen } from './model';
 import { createWindowServer, WindowServer } from './windowServer';
 import { ENV_WINDOW, ROOT, readWindows, removeWindow, writeWindow } from './registry';
-import { Panels, Routes, VIEW_TYPE } from './panels';
+import { Panels, Routes, ChatStatus, VIEW_TYPE } from './panels';
 import { ChecklistTree } from './sidebar';
 import { startUpdater } from './updater';
 import { Saver } from './saver';
@@ -136,6 +136,41 @@ export async function activate(ctx: vscode.ExtensionContext) {
       terminal: alive && !!info?.ancestors.length && termFor.has(c.sessionId),
     };
   };
+  /** Is this checklist's chat connected right now, and how can it be reached? Shown in the sidebar and the panel. */
+  const chatOf = (c: Checklist): ChatStatus | undefined => {
+    if (c.sessionId.startsWith('demo-')) return undefined;
+    const info = ws?.sessions.get(c.sessionId);
+    const live = !!info && ws!.isAlive(c.sessionId);
+    const r = routes(c);
+    const how = r.waiting ? 'waiting for you' : r.channel ? 'Send now works' : r.terminal ? 'Send now types into its terminal' : 'Send now copies a message';
+    return { live, name: c.chatName || info?.chat?.name, how: live ? how : undefined };
+  };
+  /** Lets the user pick a running chat for a checklist that has lost its own. */
+  const reconnectChat = async (c: Checklist) => {
+    ws?.prune();
+    const taken = new Set(store.all().filter((o) => o !== c).map((o) => o.sessionId));
+    const chats = [...(ws?.sessions.entries() ?? [])]
+      .filter(([id]) => ws!.isAlive(id) && !taken.has(id))
+      .sort((a, b) => b[1].lastSeen - a[1].lastSeen);
+    if (!chats.length) {
+      vscode.window.showInformationMessage(
+        'No Claude chat without a checklist is connected to this window. Open the chat (or resume it), ask Claude to use a checklist, then try again.'
+      );
+      return;
+    }
+    const pick = await vscode.window.showQuickPick(
+      chats.map(([id, s]) => ({
+        label: s.chat?.name || (s.cwd ? s.cwd.split(/[\\/]/).filter(Boolean).pop()! : 'Claude chat'),
+        description: s.cwd,
+        detail: `Last active ${new Date(s.lastSeen || Date.now()).toLocaleTimeString()}`,
+        id,
+      })),
+      { placeHolder: `Which chat should "${c.title}" belong to?` }
+    );
+    if (!pick) return;
+    store.connectTo(c.id, pick.id, ws!.sessions.get(pick.id)?.chat);
+    vscode.window.setStatusBarMessage('$(check) Checklist connected to the chat', 3000);
+  };
   const sendNow = async (c: Checklist) => {
     ws?.prune();
     const r = routes(c);
@@ -165,7 +200,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   const panels = new Panels(
     store,
     ctx.extensionUri,
-    { routes, sendNow, locked: (c) => (store.lockedFor(c) ? 'Your checklists are in the Claude Code mod now, so this one is read-only here.' : undefined) },
+    { routes, sendNow, chat: chatOf, reconnect: reconnectChat, locked: (c) => (store.lockedFor(c) ? 'Your checklists are in the Claude Code mod now, so this one is read-only here.' : undefined) },
     images
   );
   panelsRef = panels;
@@ -175,7 +210,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
       deserializeWebviewPanel: async (p, state) => panels.restore(p, state),
     })
   );
-  const tree = new ChecklistTree(store, panels);
+  const tree = new ChecklistTree(store, panels, chatOf);
   const view = vscode.window.createTreeView('checklistBridge.list', { treeDataProvider: tree });
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   status.command = 'checklistBridge.pick';
@@ -262,7 +297,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
     vscode.window.onDidCloseTerminal(() => matchTerminals())
   );
   // Forget chats whose Claude has exited, so their Send now falls back to Copy for chat.
-  const pruneTimer = setInterval(() => ws?.prune(), 20_000);
+  const pruneTimer = setInterval(() => ws?.prune(), 5_000);
   ctx.subscriptions.push({ dispose: () => clearInterval(pruneTimer) });
   // End "away" when the time the user gave runs out. Claude is not woken for this: an idle chat's cache
   // has usually expired by then, so waking it would cost the user. It finds out on its next read.
@@ -492,6 +527,19 @@ export async function activate(ctx: vscode.ExtensionContext) {
       );
       const c = pick && store.get(pick.id);
       if (c) panels.show(c, { focus: true });
+    }),
+    vscode.commands.registerCommand('checklistBridge.reconnectChat', async (arg?: string | Checklist) => {
+      const lists = store.all().filter((c) => !c.sessionId.startsWith('demo-'));
+      let c = typeof arg === 'string' ? store.get(arg) : arg && 'id' in arg ? store.get(arg.id) : undefined;
+      if (!c) {
+        if (!lists.length) return vscode.window.showInformationMessage('No checklists in this window yet.');
+        const pick = await vscode.window.showQuickPick(
+          lists.map((l) => ({ label: l.title, description: chatOf(l)?.live ? 'chat connected' : 'no chat connected', id: l.id })),
+          { placeHolder: 'Connect which checklist to a chat?' }
+        );
+        c = pick && store.get(pick.id);
+      }
+      if (c) await reconnectChat(c);
     }),
     vscode.commands.registerCommand('checklistBridge.connect', () =>
       // Connecting while the Claude Code mod is on would give Claude two checklists: switch back instead.

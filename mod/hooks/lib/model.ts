@@ -74,6 +74,10 @@ export interface Question {
 export interface Checklist {
   id: string;
   sessionId: string;
+  /** Claude Code's own id for the chat. It stays the same when the chat is resumed, unlike `sessionId`, which follows the process. */
+  chatId?: string;
+  /** The chat's name, as Claude Code shows it. */
+  chatName?: string;
   title: string;
   folder: string;
   createdAt: number;
@@ -101,6 +105,9 @@ export interface Checklist {
 }
 
 export interface CallMeta { cwd?: string; client?: string }
+
+/** A chat as its connector reports it. */
+export interface ChatInfo { id: string; name?: string }
 
 export type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 export interface ToolResult { content: Content[]; isError?: boolean }
@@ -484,6 +491,47 @@ export class ChecklistStore {
     for (const c of this.lists.values())
       if (c.sessionId === sessionId && (!found || (!c.closed && found.closed) || (!c.closed === !found.closed && c.createdAt > found.createdAt))) found = c;
     return found;
+  }
+
+  /**
+   * A chat tells us who it is. Its checklists are handed to its current connection, so a resumed chat (a new
+   * process, so a new `sessionId`) keeps them. A checklist made before ids were known is claimed by the chat
+   * that is using it.
+   */
+  attachChat(sessionId: string, chat: ChatInfo): boolean {
+    let changed = false;
+    const mine = [...this.lists.values()].filter((c) => c.chatId === chat.id);
+    if (!mine.length) {
+      const c = this.forSession(sessionId);
+      if (c && !c.chatId) mine.push(c);
+    }
+    for (const c of mine) {
+      const was = [c.sessionId, c.chatId, c.chatName];
+      c.sessionId = sessionId;
+      c.chatId = chat.id;
+      if (chat.name) c.chatName = chat.name;
+      if (was[0] !== c.sessionId || was[1] !== c.chatId || was[2] !== c.chatName) {
+        this.emit({ checklist: c, kind: 'updated' }, c.updatedAt);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  /** The user picked a chat for this checklist (when it lost its own). Other checklists of that chat give it up. */
+  connectTo(listId: string, sessionId: string, chat?: ChatInfo) {
+    const c = this.lists.get(listId);
+    if (!c) return;
+    for (const o of this.lists.values())
+      if (o !== c && o.sessionId === sessionId && !o.closed) {
+        o.sessionId = `${o.sessionId}#left-${o.id.slice(0, 8)}`;
+        o.chatId = undefined;
+        this.emit({ checklist: o, kind: 'updated' }, o.updatedAt);
+      }
+    c.sessionId = sessionId;
+    c.chatId = chat?.id;
+    c.chatName = chat?.name ?? c.chatName;
+    this.emit({ checklist: c, kind: 'updated' }, c.updatedAt);
   }
 
   /* ---------- actions from the panel (the user) ---------- */
