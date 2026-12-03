@@ -21,23 +21,30 @@ const sessionId = `${process.env.CHECKLIST_BRIDGE_SESSION ?? ''}${process.ppid}-
  * the chat is resumed (after VS Code was closed, say); this does not, so the window can give the chat its
  * checklist back. Read from Claude Code's record of its running chats, keyed by the process that started us. The CLAUDE_CODE_SESSION_ID variable is not used: a Claude started from inside another chat inherits it, and two chats would share one checklist.
  */
-let chatCache: { at: number; chat?: ChatInfo } | undefined;
+let chatCache: { at: number; key: string; chat?: ChatInfo } | undefined;
 function readChat(): ChatInfo | undefined {
-  if (chatCache && Date.now() - chatCache.at < 10_000) return chatCache.chat;
+  // Claude Code is the nearest process up the chain with a record, which is our parent unless something
+  // (a .cmd shim on Windows, a shell) sits between us. A miss is looked up again at once, the file may not be written yet.
+  // Only that process (and our parent), never one further up: a Claude started from inside another chat must not take the outer chat's id.
+  const pids = [...new Set([process.ppid, ...(procInfo.claude ? [procInfo.claude] : [])])];
+  const key = pids.join(',');
+  if (chatCache && chatCache.key === key && chatCache.chat && Date.now() - chatCache.at < 10_000) return chatCache.chat;
   let chat: ChatInfo | undefined;
   const dirs = [process.env.CLAUDE_CONFIG_DIR, path.join(os.homedir(), '.claude')].filter(Boolean) as string[];
-  for (const d of dirs) {
-    try {
-      const rec = JSON.parse(fs.readFileSync(path.join(d, 'sessions', `${process.ppid}.json`), 'utf8'));
-      if (rec && typeof rec.sessionId === 'string' && rec.sessionId) {
-        chat = { id: rec.sessionId, name: typeof rec.name === 'string' && rec.name ? rec.name : undefined };
-        break;
+  find: for (const pid of pids)
+    for (const d of dirs) {
+      try {
+        const rec = JSON.parse(fs.readFileSync(path.join(d, 'sessions', `${pid}.json`), 'utf8'));
+        if (rec && typeof rec.sessionId === 'string' && rec.sessionId) {
+          chat = { id: rec.sessionId, name: typeof rec.name === 'string' && rec.name ? rec.name : undefined };
+          break find;
+        }
+      } catch {
+        /* not there */
       }
-    } catch {
-      /* not there */
     }
-  }
-  chatCache = { at: Date.now(), chat };
+  if (chat?.id !== chatCache?.chat?.id) log(chat ? `This chat is ${chat.id}${chat.name ? ` ("${chat.name}")` : ''}.` : 'Claude Code has not said which chat this is yet.');
+  chatCache = { at: Date.now(), key, chat };
   return chat;
 }
 
@@ -48,7 +55,7 @@ const log = (s: string) => process.stderr.write(`[checklist] ${s}\n`);
 
 /* ------------------------------------------------------------ which process tree are we in? */
 
-interface ProcInfo { ancestors: number[]; channel: boolean }
+interface ProcInfo { ancestors: number[]; channel: boolean; /** The nearest process up the chain that is Claude Code itself. */ claude?: number }
 let procInfo: ProcInfo = { ancestors: [process.ppid], channel: false };
 
 function processTable(): Promise<Map<number, { ppid: number; cmd: string }>> {
@@ -85,15 +92,17 @@ async function detectProcess(): Promise<void> {
   const ancestors: number[] = [];
   let pid = process.ppid;
   let channel = false;
+  let claude: number | undefined;
   for (let i = 0; i < 16 && pid > 1 && !ancestors.includes(pid); i++) {
     ancestors.push(pid);
     const p = table.get(pid);
     if (!p) break;
+    if (claude === undefined && /(^|[\\/\s])claude(-code)?(\.exe|\.cmd|\.js)?(\s|$)|@anthropic-ai[\\/]claude-code/i.test(p.cmd)) claude = pid;
     // Claude Code started with this server opted in as a channel.
     if (/--(dangerously-load-development-)?channels\b/.test(p.cmd) && new RegExp(`server:${SERVER_NAME}\\b`).test(p.cmd)) channel = true;
     pid = p.ppid;
   }
-  procInfo = { ancestors, channel };
+  procInfo = { ancestors, channel, claude };
   log(`Process chain ${ancestors.join(' > ')}${channel ? ' (channels on)' : ''}`);
   if (channel) pollLoop();
   // Tell the window right away, so "Send now" knows how to reach this chat before the next tool call.
@@ -212,6 +221,7 @@ async function greet() {
   try {
     await post(w, '/call', { sessionId, cwd, client, tool: '__hello', process: procInfo }, 5000);
     greeted = key;
+    current = w; // so the next look for this window doesn't pick it (and log it) all over again
   } catch {
     /* try again next time */
   }

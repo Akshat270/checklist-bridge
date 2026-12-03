@@ -1220,7 +1220,7 @@
           <button class="icon-btn" id="hide" title="Hide. Show it again from the Claude checklists sidebar." aria-label="Hide checklist">${I.hide}</button>
           <button class="icon-btn" id="close" title="Close this checklist for good" aria-label="Close checklist">${I.close}</button>
         </div>
-        <div class="sub"><span class="folder" id="folder">${I.folder}<span id="folder-name"></span></span><span id="task-count"></span><span class="chatline" id="chatline" hidden><span class="dot" id="chat-dot" aria-hidden="true"></span><span id="chat-text"></span><button class="linkbtn" id="chat-fix" hidden>Connect to a chat…</button></span></div>
+        <div class="sub"><span class="folder" id="folder">${I.folder}<span id="folder-name"></span></span><span id="task-count"></span><span class="chatline" id="chatline" hidden><span class="dot" id="chat-dot" aria-hidden="true"></span><span id="chat-text" role="status" aria-live="polite"></span><button class="linkbtn" id="chat-fix" hidden>Connect to a chat…</button></span></div>
       </header>
       <div class="waiting" id="waiting" hidden role="status"><span class="pulse"></span>Claude is waiting for you. Whatever you share reaches it right away.</div>
       <div class="locked" id="locked" hidden role="status"><span id="locked-text"></span><button class="btn small" id="unlock">Switch back to VS Code</button></div>

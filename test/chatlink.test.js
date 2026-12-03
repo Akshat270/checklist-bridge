@@ -23,12 +23,45 @@ function chat(winId, env) {
   const p = spawn(process.execPath, [path.join(__dirname, 'harness', 'fakeclaude.js'), path.join(HOME, 'connector', 'connector.js')], { env: { ...process.env, CHECKLIST_BRIDGE_WINDOW: winId }, stdio: ['pipe', 'pipe', 'pipe'] });
   // Claude Code's record of this running chat, named by the process id (the connector's parent).
   fs.mkdirSync(path.join(process.env.CLAUDE_CONFIG_DIR, 'sessions'), { recursive: true });
-  fs.writeFileSync(path.join(process.env.CLAUDE_CONFIG_DIR, 'sessions', `${p.pid}.json`), JSON.stringify({ pid: p.pid, sessionId: env.CLAUDE_CODE_SESSION_ID, name: env.name }));
+  // `p.record()` writes it; a chat with no CLAUDE_CODE_SESSION_ID has none (Claude Code didn't say who it is).
+  p.record = () => env.CLAUDE_CODE_SESSION_ID && fs.writeFileSync(path.join(process.env.CLAUDE_CONFIG_DIR, 'sessions', `${p.pid}.json`), JSON.stringify({ pid: p.pid, sessionId: env.CLAUDE_CODE_SESSION_ID, name: env.name }));
+  if (!env.late) p.record();
   let n = 1, buf = ''; const waiting = new Map();
   p.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); try { const m = JSON.parse(l); waiting.get(m.id)?.(m); } catch {} } });
   const rpc = (method, params) => new Promise((r) => { const id = ++n; waiting.set(id, r); p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
   p.rpc = rpc; p.add = (title, tasks) => rpc('tools/call', { name: 'checklist_add_tasks', arguments: { title, tasks } });
   return rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'c', version: '1' } }).then(() => p);
+}
+
+// The store on its own: who may take a checklist, and what happens to a second one made too early.
+{
+  const { ChecklistStore } = require(path.join(__ROOT, 'dist', 'model.js'));
+  const add = (st, sid, title) => st.handleTool(sid, { cwd: '/work/proj' }, 'checklist_add_tasks', { title, tasks: ['One'] });
+  const only = (st, sid) => st.all().filter((c) => c.sessionId === sid);
+  let st = new ChecklistStore(); add(st, 'S1-/work/proj', 'A'); st.attachChat('S1-/work/proj', { id: 'X' });
+  check(st.all()[0].chatId === 'X', 'a checklist made before its chat id was known is claimed by the chat using it');
+  st.attachChat('S2-/work/proj', { id: 'X' });
+  check(st.all()[0].sessionId === 'S2-/work/proj', 'a chat whose process has gone gets its checklist handed to the new process');
+  st.attachChat('S3-/work/proj', { id: 'X' }, (id) => id === 'S2-/work/proj');
+  check(st.all()[0].sessionId === 'S2-/work/proj', 'a checklist is not taken from a process that is still running');
+  st = new ChecklistStore(); add(st, 'S1-/work/proj', 'A'); st.attachChat('S1-/work/proj', { id: 'X' });
+  st.handleTool('S2-/work/proj', {}, 'checklist_read', {}); // reading makes no list
+  st.attachChat('S2-/work/proj', { id: 'X' });
+  check(st.all().length === 1 && st.all()[0].sessionId === 'S2-/work/proj', 'a chat with its id keeps a single checklist');
+  st = new ChecklistStore(); add(st, 'S1-/work/proj', 'A'); st.attachChat('S1-/work/proj', { id: 'X' });
+  add(st, 'S2-/work/proj', 'Early'); // the new process called before its id was known
+  st.attachChat('S2-/work/proj', { id: 'X' });
+  const open = st.all();
+  check(open.length === 2 && open.filter((c) => c.sessionId === 'S2-/work/proj').length === 1 && only(st, 'S2-/work/proj')[0].chatId === 'X', 'a checklist made too early does not take the chat over');
+  st = new ChecklistStore(); add(st, 'S1-/work/proj', 'A'); st.attachChat('S1-/work/proj', { id: 'X' });
+  st.handleTool('S2-/work/proj', { cwd: '/work/proj' }, 'checklist_add_tasks', { title: 'Empty', tasks: [] });
+  st.attachChat('S2-/work/proj', { id: 'X' });
+  check(st.all().length === 1, 'an empty checklist made too early is dropped');
+  st = new ChecklistStore(); add(st, 'S1-/work/proj', 'A'); st.attachChat('S1-/work/proj', { id: 'X' });
+  st.lockedNote = 'with the mod';
+  const before = JSON.stringify(st.all());
+  st.attachChat('S2-/work/proj', { id: 'X' }); st.connectTo(st.all()[0].id, 'S9', { id: 'Y' });
+  check(JSON.stringify(st.all()) === before, "checklists the mod has are not changed");
 }
 
 (async () => {
@@ -69,7 +102,44 @@ function chat(winId, env) {
   W.send({ cmd: 'command', name: 'checklistBridge.reconnectChat', args: [beta.id] }); await W.wait('done'); await sleep(500);
   check(onDisk().find((x) => x.title === 'Beta')?.chatId === 'chat-C', 'a checklist can be connected to another running chat by hand');
 
-  a.kill(); c.kill();
+  // The sidebar says the same.
+  W.send({ cmd: 'treeItems' }); let tree = (await W.wait('treeItems')).treeItems;
+  const row = (t) => tree.find((x) => x.title === t);
+  check(/chat connected/.test(row('Alpha')?.description) && !/nochat/.test(row('Alpha')?.contextValue), 'the sidebar shows a connected chat');
+  const d = await chat(W.id, { CLAUDE_CODE_SESSION_ID: 'chat-D' });
+  await d.add('Delta', ['D']); await sleep(300); d.kill(); await sleep(7500);
+  W.send({ cmd: 'treeItems' }); tree = (await W.wait('treeItems')).treeItems;
+  check(/no chat/.test(row('Delta')?.description) && /nochat$/.test(row('Delta')?.contextValue), 'the sidebar shows a checklist whose chat is gone, with the way to connect it');
+
+  // A chat Claude Code gave no id to keeps a list of its own, and is never mixed up with another.
+  const e1 = await chat(W.id, { CLAUDE_CODE_SESSION_ID: '' }); const e2 = await chat(W.id, { CLAUDE_CODE_SESSION_ID: '' });
+  await e1.add('NoId 1', ['x']); await e2.add('NoId 2', ['y']); await sleep(300);
+  const noid = onDisk().filter((x) => /^NoId/.test(x.title));
+  check(noid.length === 2 && noid.every((x) => !x.chatId), 'chats with no id each keep their own checklist');
+  e1.kill(); e2.kill();
+
+  // The same chat open in two processes: the second does not take the checklist from the first.
+  const f1 = await chat(W.id, { CLAUDE_CODE_SESSION_ID: 'chat-F' });
+  await f1.add('Foxtrot', ['F']); await sleep(300);
+  const f2 = await chat(W.id, { CLAUDE_CODE_SESSION_ID: 'chat-F' });
+  await f2.add('Foxtrot 2', ['G']); await sleep(300);
+  const fox = onDisk().find((x) => x.title === 'Foxtrot');
+  W.send({ cmd: 'treeItems' }); tree = (await W.wait('treeItems')).treeItems;
+  check(fox.tasks.length === 1 && /chat connected/.test(row('Foxtrot')?.description), 'a second process with the same chat id does not take the checklist');
+  f1.kill(); f2.kill();
+
+  // A resumed chat whose first call comes before Claude Code has written its record: no second list takes over.
+  const g1 = await chat(W.id, { CLAUDE_CODE_SESSION_ID: 'chat-G' });
+  await g1.add('Golf', ['1']); await sleep(300); g1.kill(); await sleep(7500);
+  const g2 = await chat(W.id, { CLAUDE_CODE_SESSION_ID: 'chat-G', late: 1 });
+  await g2.add('Early', ['too soon']); await sleep(300);
+  g2.record(); await g2.add('Golf', ['2']); await sleep(300);
+  const golf = onDisk().find((x) => x.title === 'Golf');
+  const early = onDisk().find((x) => x.title === 'Early');
+  check(golf.tasks.length === 2 && golf.chatId === 'chat-G' && early && !early.chatId && early.sessionId !== golf.sessionId, 'a list made before the chat id was known does not take over the chat');
+
+  a.kill(); c.kill(); g2.kill();
   W.send({ cmd: 'quit' }); await W.exited;
+  fs.rmSync(HOME, { recursive: true, force: true });
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log('FAIL ' + e.stack); process.exit(1); });

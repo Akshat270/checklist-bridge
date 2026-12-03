@@ -182,7 +182,7 @@ export function createWindowServer(store: ChecklistStore, token: string, log: (s
           s.chat = info;
           changed();
         }
-        if (store.attachChat(msg.sessionId, info)) changed();
+        if (store.attachChat(msg.sessionId, info, (id) => sessions.has(id) && isAlive(id))) changed();
       }
       if (typeof msg.cwd === 'string') s.cwd = msg.cwd.slice(0, 1000);
       const send = (obj: object) => {

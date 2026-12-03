@@ -138,7 +138,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
   };
   /** Is this checklist's chat connected right now, and how can it be reached? Shown in the sidebar and the panel. */
   const chatOf = (c: Checklist): ChatStatus | undefined => {
-    if (c.sessionId.startsWith('demo-')) return undefined;
+    // Not the examples, and not checklists the mod has: their chats never connect to this window.
+    if (c.sessionId.startsWith('demo-') || store.lockedFor(c)) return undefined;
     const info = ws?.sessions.get(c.sessionId);
     const live = !!info && ws!.isAlive(c.sessionId);
     const r = routes(c);
