@@ -1,5 +1,11 @@
 # Changelog
 
+
+## Unreleased
+- **Each checklist names its chat.** Its tab, the top of the checklist and the **Claude checklists** list show the chat's title from the Claude panel, or the name you gave it with `/rename`. With several chats in one project, you can tell their checklists apart. If the chat has no title yet, it shows when the chat started.
+- **You see when a chat has ended.** When you close a chat, its checklist says so at the top, and the list shows *(chat ended)*. Claude won't see what you share there, so you know before you spend time on it.
+- **A chat you reopen gets its checklist back.** Resume a chat, or reload VS Code, and Claude keeps the same checklist instead of starting a new one.
+
 ## 0.8.1
 - **Fixed:** you can now select and copy the text of a task or question. Selecting it no longer opens or closes the task.
 

@@ -71,15 +71,19 @@ svg { display: block; flex: none; }
 .page { max-width: 640px; padding: 20px var(--pad) 96px; }
 
 /* ---------------- header ---------------- */
-.head { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: start; }
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: start; }
 .title {
   margin: 0; color: var(--ink);
   font-size: 18px; line-height: 1.3; font-weight: 650; letter-spacing: -0.015em;
   overflow-wrap: anywhere; text-wrap: balance;
 }
 .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px; color: var(--ink-3); font-size: 13px; }
-.folder { display: inline-flex; align-items: center; gap: 5px; }
-.folder svg { width: 13px; height: 13px; }
+.folder, .chat { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.folder svg, .chat svg { flex: none; width: 13px; height: 13px; }
+/* The chat's name tells several chats' checklists apart, so it reads before the folder, in ink. */
+.chat { align-items: flex-start; max-width: 100%; color: var(--ink-2); }
+.chat svg { margin-top: 3px; }
+.chat span { overflow-wrap: anywhere; }
 .tools { display: flex; gap: 2px; margin: -4px -6px 0 0; }
 .icon-btn {
   display: grid; place-items: center; width: 28px; height: 28px;
@@ -303,6 +307,13 @@ svg { display: block; flex: none; }
   color: var(--ink); font-size: 13px;
 }
 .locked .btn { margin-left: auto; }
+/* The chat has ended: the same quiet card. Not a state colour: nothing is wrong with the tasks themselves. */
+.ended {
+  display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 0; padding: 9px 12px;
+  border-radius: var(--r-m); background: var(--raise); box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--ink); font-size: 13px;
+}
+.ended svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--ink-3); }
 
 
 /* ---------------- away ---------------- */
