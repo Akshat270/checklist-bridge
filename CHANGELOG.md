@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.1
 - **Fixed:** you can now select and copy the text of a task or question. Selecting it no longer opens or closes the task.
 
 ## 0.8.0
