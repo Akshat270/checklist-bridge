@@ -105,6 +105,16 @@ export interface Checklist {
 
 export interface CallMeta { cwd?: string; client?: string }
 
+/**
+ * A name or folder that came from outside (Claude Code's record of a chat), made safe to show and to log:
+ * its first line only, with control characters and invisible direction marks left out, and not too long.
+ */
+export function tidyText(s: unknown, max = 120): string | undefined {
+  if (typeof s !== 'string') return undefined;
+  const t = s.split(/[\r\n]/)[0].replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim();
+  return t ? t.slice(0, max) : undefined;
+}
+
 /** A chat as its connector reports it. */
 export interface ChatInfo { id: string; name?: string }
 
@@ -506,6 +516,7 @@ export class ChecklistStore {
   attachChat(sessionId: string, chat: ChatInfo, live: (sessionId: string) => boolean = () => false): boolean {
     let changed = false;
     const free = (o: Checklist) => !this.lockedFor(o);
+    chat = { id: chat.id, name: tidyText(chat.name) };
     this.chatOfSession.set(sessionId, chat);
     // This connection moved to another chat (`/clear`, or a resume inside Claude Code): the checklists of the
     // chat it left stay with that chat (they come back if it does) but are no longer connected here.
@@ -551,6 +562,12 @@ export class ChecklistStore {
         changed = true;
       }
     return changed;
+  }
+
+  /** A connection has ended: forget what was kept for it. */
+  forgetSession(sessionId: string) {
+    this.chatOfSession.delete(sessionId);
+    this.notices.delete(sessionId);
   }
 
   /**

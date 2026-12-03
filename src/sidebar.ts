@@ -2,6 +2,9 @@ import * as vscode from 'vscode';
 import { Checklist, ChecklistStore } from './model';
 import { Panels, ChatStatus } from './panels';
 
+/** Text for a tooltip written in markdown: as typed, with no formatting, links or images from it. */
+const plain = (s: string) => s.replace(/[\\`*_{}\[\]()#+\-.!|<>~&]/g, '\\$&');
+
 export class ChecklistTree implements vscode.TreeDataProvider<Checklist> {
   private emitter = new vscode.EventEmitter<Checklist | undefined | void>();
   readonly onDidChangeTreeData = this.emitter.event;
@@ -33,12 +36,12 @@ export class ChecklistTree implements vscode.TreeDataProvider<Checklist> {
     );
     item.contextValue = (shown ? 'checklist.shown' : 'checklist.hidden') + (chat && !chat.live ? '.nochat' : '');
     item.tooltip = new vscode.MarkdownString(
-      `**${c.title}**\n\n${c.tasks.length} tasks, ${c.tasks.length - left} shared with Claude` +
-        (c.folder ? `\n\nChat in \`${c.folder}\`` : '') +
+      `**${plain(c.title)}**\n\n${c.tasks.length} tasks, ${c.tasks.length - left} shared with Claude` +
+        (c.folder ? `\n\nChat in ${plain(c.folder)}` : '') +
         (chat
           ? chat.live
-            ? `\n\nConnected to ${chat.name ? `the chat "${chat.name}"` : 'its chat'} (${chat.how}).`
-            : `\n\nNo Claude chat is connected to this checklist right now${chat.name ? ` (it was "${chat.name}")` : ''}. Resume the chat, or use *Connect to a chat…*.`
+            ? `\n\nConnected to ${chat.name ? `the chat "${plain(chat.name)}"` : 'its chat'} (${chat.how}).`
+            : `\n\nNo Claude chat is connected to this checklist right now${chat.name ? ` (it was "${plain(chat.name)}")` : ''}. Resume the chat, or use *Connect to a chat…*.`
           : '') +
         `\n\n${shown ? 'Open. Click to bring it to the front.' : 'Hidden. Click to open it.'} Use the eye button to hide it.`
     );

@@ -35,7 +35,7 @@ function chat(winId, env) {
 
 // The store on its own: who may take a checklist, and what happens to a second one made too early.
 {
-  const { ChecklistStore } = require(path.join(__ROOT, 'dist', 'model.js'));
+  const { ChecklistStore, tidyText } = require(path.join(__ROOT, 'dist', 'model.js'));
   const add = (st, sid, title) => st.handleTool(sid, { cwd: '/work/proj' }, 'checklist_add_tasks', { title, tasks: ['One'] });
   const only = (st, sid) => st.all().filter((c) => c.sessionId === sid);
   let st = new ChecklistStore(); add(st, 'S1-/work/proj', 'A'); st.attachChat('S1-/work/proj', { id: 'X' });
@@ -76,6 +76,11 @@ function chat(winId, env) {
   check(A().sessionId.includes('#left') && A().chatId === 'X' && B().chatId === 'Y' && B().sessionId === 'S1-/work/proj', 'a chat that moved on leaves its checklist behind, unconnected');
   st.attachChat('S1-/work/proj', { id: 'X' });
   check(A().sessionId === 'S1-/work/proj' && B().sessionId.includes('#left'), 'and gets it back when it returns');
+  check(tidyText('  my chat\nforged line') === 'my chat' && tidyText('a\u202eb\u0007c') === 'abc' && tidyText('x'.repeat(500)).length === 120 && tidyText('\n') === undefined && tidyText(5) === undefined, 'names from outside are cut to one clean line');
+  st = new ChecklistStore(); st.attachChat('S1-/work/proj', { id: 'X', name: 'a\nb' });
+  check(st.attachChat && (add(st, 'S1-/work/proj', 'A'), st.all()[0].chatName === 'a'), 'a chat name is cleaned before it is kept');
+  st.forgetSession('S1-/work/proj'); st.close(st.all()[0].id); add(st, 'S1-/work/proj', 'B2');
+  check(!st.all().find((c) => c.title === 'B2').chatId, 'what was kept for a connection is forgotten when it ends');
   // Connecting a checklist by hand to a chat that only has an empty one: the empty one makes way.
   st = new ChecklistStore(); add(st, 'S1-/work/proj', 'Old'); add(st, 'S2-/work/proj', 'Fresh'); st.all().find((c) => c.title === 'Fresh').tasks = [];
   st.connectTo(st.all().find((c) => c.title === 'Old').id, 'S2-/work/proj');
@@ -137,6 +142,15 @@ function chat(winId, env) {
   W.send({ cmd: 'treeFires' }); check((await W.wait('treeFires')).treeFires > fires, 'the sidebar is redrawn when a chat goes away');
   W.send({ cmd: 'treeItems' }); tree = (await W.wait('treeItems')).treeItems;
   check(/no chat/.test(row('Delta')?.description) && /nochat$/.test(row('Delta')?.contextValue), 'the sidebar shows a checklist whose chat is gone, with the way to connect it');
+
+  // A hostile chat name shows as plain text: one line, and no link in the tooltip.
+  const h = await chat(W.id, { CLAUDE_CODE_SESSION_ID: 'chat-H', name: '[click](https://evil.example)\nforged [checklist] line', nameSource: 'user' });
+  await h.add('Hotel', ['H']); await sleep(500);
+  W.send({ cmd: 'treeItems' }); const hot = (await W.wait('treeItems')).treeItems.find((x) => x.title === 'Hotel');
+  const hp = (await W.panels()).find((p) => p.title === 'Hotel');
+  check(hp?.chat?.name === '[click](https://evil.example)' && !/[\r\n]/.test(hp.chat.name), 'a chat name is cut to one line');
+  check(hot?.tooltip && !/\[click\]\(/.test(hot.tooltip) && /click/.test(hot.tooltip), 'a chat name cannot add a link to the sidebar tooltip');
+  h.kill();
 
   // A chat Claude Code gave no id to keeps a list of its own, and is never mixed up with another.
   const e1 = await chat(W.id, { CLAUDE_CODE_SESSION_ID: '' }); const e2 = await chat(W.id, { CLAUDE_CODE_SESSION_ID: '' });

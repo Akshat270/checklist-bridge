@@ -2,7 +2,7 @@
 // waits here (checklist_wait), and long-polls here for pushed updates (channels).
 import * as http from 'http';
 import { timingSafeEqual } from 'crypto';
-import { ChecklistStore, ChatInfo, ToolResult } from './model';
+import { ChecklistStore, ChatInfo, ToolResult, tidyText } from './model';
 
 export interface SessionInfo {
   /** Process ids from the connector's parent upwards (Claude Code, its shell, terminal...). */
@@ -176,7 +176,7 @@ export function createWindowServer(store: ChecklistStore, token: string, log: (s
       }
       const chat = msg.chat;
       if (chat && typeof chat.id === 'string' && chat.id && chat.id.length <= 200) {
-        const name = typeof chat.name === 'string' && chat.name ? chat.name.slice(0, 120) : undefined;
+        const name = tidyText(chat.name);
         const info: ChatInfo = { id: chat.id, name };
         if (s.chat?.id !== info.id || s.chat?.name !== info.name) {
           s.chat = info;
@@ -184,7 +184,7 @@ export function createWindowServer(store: ChecklistStore, token: string, log: (s
         }
         if (store.attachChat(msg.sessionId, info, (id) => sessions.has(id) && isAlive(id))) changed();
       }
-      if (typeof msg.cwd === 'string') s.cwd = msg.cwd.slice(0, 1000);
+      if (typeof msg.cwd === 'string') s.cwd = tidyText(msg.cwd, 1000);
       const send = (obj: object) => {
         if (res.writableEnded || res.destroyed) return;
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -252,6 +252,7 @@ export function createWindowServer(store: ChecklistStore, token: string, log: (s
       for (const id of [...sessions.keys()]) {
         if (isAlive(id)) continue;
         sessions.delete(id);
+        store.forgetSession(id);
         queued.delete(id);
         polls.get(id)?.([]);
         polls.delete(id);

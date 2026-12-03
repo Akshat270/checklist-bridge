@@ -28,7 +28,7 @@ const config = (section) => ({
   inspect: (k) => ({ key: `${section}.${k}`, defaultValue: declared[`${section}.${k}`]?.default, globalValue: userSettings[k], workspaceValue: wsSettings[k] }),
 });
 const vscode = {
-  EventEmitter, Uri, ThemeColor: class {}, ThemeIcon: class {}, MarkdownString: class {},
+  EventEmitter, Uri, ThemeColor: class {}, ThemeIcon: class {}, MarkdownString: class { constructor(v) { this.value = v; } },
   TreeItem: class { constructor(l) { this.label = l; } },
   ViewColumn: { Beside: -2 }, ProgressLocation: { Window: 10, Notification: 15 }, StatusBarAlignment: { Right: 2 },
   window: {
@@ -94,7 +94,7 @@ process.on('message', (m) => {
   if (m.cmd === 'user') { const p = panels.find((x) => !x.gone && x.title === m.title); p.user({ ...m.msg }); setTimeout(() => say({ done: 1 }), 50); }
   if (m.cmd === 'closeTab') { panels.find((x) => !x.gone && x.title === m.title).dispose(); setTimeout(() => say({ done: 1 }), 50); }
   if (m.cmd === 'treeFires') say({ treeFires });
-  if (m.cmd === 'treeItems') say({ treeItems: tree.getChildren().map((c) => { const i = tree.getTreeItem(c); return { title: c.title, description: i.description, contextValue: i.contextValue }; }) });
+  if (m.cmd === 'treeItems') say({ treeItems: tree.getChildren().map((c) => { const i = tree.getTreeItem(c); return { title: c.title, description: i.description, contextValue: i.contextValue, tooltip: i.tooltip?.value }; }) });
   if (m.cmd === 'clickItem') { const c = tree.getChildren().find((x) => x.title === m.title); const k = tree.getTreeItem(c).command; Promise.resolve(commands[k.command](...k.arguments)).then(() => setTimeout(() => say({ done: 1 }), 50)); }
   if (m.cmd === 'command') { Promise.resolve(commands[m.name](...(m.args || []))).then(() => setTimeout(() => say({ done: 1 }), 50)); }
   if (m.cmd === 'restoreTab') { const p = vscode.window.createWebviewPanel('checklistBridge.checklist', 'restored'); Promise.resolve(serializer ? serializer.deserializeWebviewPanel(p, { listId: m.listId }) : p.dispose()).then(() => setTimeout(() => say({ done: 1 }), 100)); }

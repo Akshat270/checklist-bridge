@@ -173,7 +173,7 @@ When Claude needs a decision that doesn't have to happen right now, like which p
 
 ### Which chat a checklist belongs to
 
-Each checklist belongs to one Claude chat. The sidebar shows **● chat connected** or **○ no chat**, and the top of the checklist says the same, with the chat's name when there is one. When you close VS Code and open it again, resume the chat in Claude Code: it gets its checklist back. If a checklist shows **no chat**, press **Connect to a chat…** and pick the chat it should belong to.
+Each checklist belongs to one Claude chat. The sidebar shows **● chat connected** or **○ no chat**, and the top of the checklist says the same, with the chat's name when there is one. When you close VS Code and open it again, resume the chat in Claude Code: it gets its checklist back. If a checklist shows **no chat**, press **Connect to a chat…** and pick the chat it should belong to. The checklist file keeps the chat's id and, if you gave the chat a name, that name. They stay on your computer with the rest of the checklist.
 
 ### How "Send now" reaches Claude
 

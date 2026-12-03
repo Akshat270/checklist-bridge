@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFile } from 'child_process';
-import { TOOLS, SERVER_INSTRUCTIONS, ToolResult, ChatInfo } from './model';
+import { TOOLS, SERVER_INSTRUCTIONS, ToolResult, ChatInfo, tidyText } from './model';
 import { pickWindow, readWindows, WindowInfo } from './registry';
 
 const VERSION = '0.4.5';
@@ -37,8 +37,8 @@ function readChat(): ChatInfo | undefined {
         const rec = JSON.parse(fs.readFileSync(path.join(d, 'sessions', `${pid}.json`), 'utf8'));
         if (rec && typeof rec.sessionId === 'string' && rec.sessionId) {
           // A name Claude Code made up from the folder ("my-app-1a") says nothing about the chat: leave it out.
-          const named = typeof rec.name === 'string' && rec.name && (!rec.nameSource || rec.nameSource !== 'derived');
-          chat = { id: rec.sessionId, name: named ? rec.name : undefined };
+          const name = !rec.nameSource || rec.nameSource !== 'derived' ? tidyText(rec.name) : undefined;
+          chat = { id: rec.sessionId.slice(0, 200), name };
           break find;
         }
       } catch {
