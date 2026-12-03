@@ -1,6 +1,6 @@
 {
-  "version": "0.8.0",
-  "vsix": "releases/checklist-bridge-0.8.0.vsix",
-  "sha256": "de85b0b285d6dfc2e98f967ea2264068186869fe84455354250be58753cb8a24",
-  "notes": "Use Checklist Bridge without VS Code, as a Claude Code mod, and switch between the two."
+  "version": "0.8.1",
+  "vsix": "releases/checklist-bridge-0.8.1.vsix",
+  "sha256": "b4b5f5533758fe80431c6f402b28c8b3519019f4a3ba34918740b4898a7282e6",
+  "notes": "Select and copy the text of a task or question without opening or closing it."
 }
