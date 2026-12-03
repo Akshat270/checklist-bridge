@@ -19,8 +19,9 @@ function win(env = {}) {
   return W;
 }
 // A chat: a fake `claude` process running the real connector. `env` says which Claude Code chat it is.
-function chat(winId, env) {
-  const p = spawn(process.execPath, [path.join(__dirname, 'harness', 'fakeclaude.js'), path.join(HOME, 'connector', 'connector.js')], { env: { ...process.env, CHECKLIST_BRIDGE_WINDOW: winId }, stdio: ['pipe', 'pipe', 'pipe'] });
+function chat(winId, env, wrapped = false) {
+  // `wrapped`: a shell or .cmd shim sits between Claude Code and the connector (named `claude`, so it can be found).
+  const p = spawn(process.execPath, [path.join(__dirname, 'harness', wrapped ? 'claude.js' : 'fakeclaude.js'), path.join(HOME, 'connector', 'connector.js')], { env: { ...process.env, CHECKLIST_BRIDGE_WINDOW: winId, ...(wrapped ? { FAKE_CLAUDE_WRAP: '1' } : {}) }, stdio: ['pipe', 'pipe', 'pipe'] });
   // Claude Code's record of this running chat, named by the process id (the connector's parent).
   fs.mkdirSync(path.join(process.env.CLAUDE_CONFIG_DIR, 'sessions'), { recursive: true });
   // `p.record()` writes it; a chat with no CLAUDE_CODE_SESSION_ID has none (Claude Code didn't say who it is).
@@ -179,8 +180,16 @@ function chat(winId, env) {
   const early = onDisk().find((x) => x.title === 'Early');
   check(golf.tasks.length === 2 && golf.chatId === 'chat-G' && early && !early.chatId && early.sessionId !== golf.sessionId, 'a list made before the chat id was known does not take over the chat');
 
+  // Something between Claude Code and the connector (a .cmd shim or shell): the chat is still found, from
+  // Claude Code's own process. On Windows this is the case that matters, so CI runs it there by name.
+  const w1 = await chat(W.id, { CLAUDE_CODE_SESSION_ID: 'chat-W', name: 'Wrapped', nameSource: 'user' }, true);
+  await w1.add('Whiskey', ['W']); await sleep(800);
+  const whiskey = onDisk().find((x) => x.title === 'Whiskey');
+  check(whiskey?.chatId === 'chat-W' && whiskey.chatName === 'Wrapped', 'the chat is found when a wrapper sits between Claude Code and the connector');
+  w1.kill();
+
   a.kill(); c.kill(); g2.kill();
   W.send({ cmd: 'quit' }); await W.exited;
-  fs.rmSync(HOME, { recursive: true, force: true });
+  try { fs.rmSync(HOME, { recursive: true, force: true }); } catch {} // Windows may still hold a file for a moment
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log('FAIL ' + e.stack); process.exit(1); });

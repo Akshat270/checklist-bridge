@@ -30,7 +30,8 @@ function readChat(): ChatInfo | undefined {
   const key = pids.join(',');
   if (chatCache && chatCache.key === key && chatCache.chat && Date.now() - chatCache.at < 10_000) return chatCache.chat;
   let chat: ChatInfo | undefined;
-  const dirs = [process.env.CLAUDE_CONFIG_DIR, path.join(os.homedir(), '.claude')].filter(Boolean) as string[];
+  // The folder Claude Code itself uses: CLAUDE_CONFIG_DIR if it is set, else ~/.claude.
+  const dirs = [process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')];
   find: for (const pid of pids)
     for (const d of dirs) {
       try {

@@ -6,6 +6,7 @@ const path = require('path'), fs = require('fs'), os = require('os');
 const EXT = __ROOT;
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'cbe-'));
 process.env.CHECKLIST_BRIDGE_HOME = HOME;
+process.env.CLAUDE_CONFIG_DIR = path.join(HOME, 'claude'); // no real Claude Code record of a chat can be picked up
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
