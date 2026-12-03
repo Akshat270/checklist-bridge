@@ -493,6 +493,11 @@ export class ChecklistStore {
     return found;
   }
 
+  /** The chat each running connection says it is, so a checklist it makes is the chat's from the start. */
+  private chatOfSession = new Map<string, ChatInfo>();
+  /** Things to tell Claude with its next result (a checklist of its was set aside), by connection. */
+  private notices = new Map<string, string[]>();
+
   /**
    * A chat tells us who it is. Its checklists are handed to its current connection, so a resumed chat (a new
    * process, so a new `sessionId`) keeps them. A checklist made before ids were known is claimed by the chat
@@ -501,14 +506,24 @@ export class ChecklistStore {
    */
   attachChat(sessionId: string, chat: ChatInfo, live: (sessionId: string) => boolean = () => false): boolean {
     let changed = false;
-    const mine = [...this.lists.values()].filter((c) => c.chatId === chat.id && !this.lockedFor(c));
-    if (!mine.length) {
+    const free = (o: Checklist) => !this.lockedFor(o);
+    this.chatOfSession.set(sessionId, chat);
+    // This connection moved to another chat (`/clear`, or a resume inside Claude Code): the checklists of the
+    // chat it left stay with that chat (they come back if it does) but are no longer connected here.
+    for (const o of this.lists.values())
+      if (o.sessionId === sessionId && o.chatId && o.chatId !== chat.id && free(o)) {
+        o.sessionId = `${sessionId}#left-${o.id.slice(0, 8)}`;
+        this.emit({ checklist: o, kind: 'updated' }, o.updatedAt);
+        changed = true;
+      }
+    const mine = [...this.lists.values()].filter((c) => c.chatId === chat.id && free(c));
+    if (!mine.some((c) => !c.closed)) {
       const c = this.forSession(sessionId);
-      if (c && !c.chatId && !this.lockedFor(c)) mine.push(c);
+      if (c && !c.closed && !c.chatId && free(c)) mine.push(c);
     }
+    let ours: Checklist | undefined;
     for (const c of mine) {
-      const here = c.sessionId === sessionId;
-      if (!here && live(c.sessionId)) continue; // another running process has this chat's checklist
+      if (c.sessionId !== sessionId && live(c.sessionId)) continue; // another running process has this chat's checklist
       const was = [c.sessionId, c.chatId, c.chatName];
       c.sessionId = sessionId;
       c.chatId = chat.id;
@@ -517,30 +532,43 @@ export class ChecklistStore {
         this.emit({ checklist: c, kind: 'updated' }, c.updatedAt);
         changed = true;
       }
-      // The chat made another checklist before its id was known (its first call came too early). Only one
-      // can be its checklist: an empty one goes, one with something in it stays but is no longer the chat's.
+      if (!c.closed) ours = c;
+    }
+    // The chat made another checklist before its id was known (its first call came too early). Only one can
+    // be its checklist: an empty one goes; one with something in it stays, set aside, and Claude is told.
+    if (ours)
       for (const o of [...this.lists.values()]) {
-        if (o === c || o.closed || o.chatId || o.sessionId !== sessionId || this.lockedFor(o)) continue;
+        if (o === ours || o.closed || o.chatId || o.sessionId !== sessionId || !free(o)) continue;
         if (!o.tasks.length && !o.questions.length) this.close(o.id);
         else {
           o.sessionId = `${sessionId}#stray-${o.id.slice(0, 8)}`;
           this.emit({ checklist: o, kind: 'updated' }, o.updatedAt);
+          this.notices.set(sessionId, [
+            ...(this.notices.get(sessionId) ?? []),
+            `Note: the checklist "${o.title}" you made a moment ago was set aside, because this chat already has a checklist, "${ours.title}". ` +
+              'Its items (and their ids) are not in the checklist you are working on. Add them again if you still need them.',
+          ]);
         }
         changed = true;
       }
-    }
     return changed;
   }
 
-  /** The user picked a chat for this checklist (when it lost its own). Other checklists of that chat give it up. */
+  /**
+   * The user picked a chat for this checklist (when it lost its own). That chat's other checklists give it up:
+   * an empty one is closed, one with something in it is set aside.
+   */
   connectTo(listId: string, sessionId: string, chat?: ChatInfo) {
     const c = this.lists.get(listId);
     if (!c || this.lockedFor(c)) return;
     for (const o of this.lists.values())
       if (o !== c && o.sessionId === sessionId && !o.closed) {
-        o.sessionId = `${o.sessionId}#left-${o.id.slice(0, 8)}`;
-        o.chatId = undefined;
-        this.emit({ checklist: o, kind: 'updated' }, o.updatedAt);
+        if (!o.tasks.length && !o.questions.length) this.close(o.id);
+        else {
+          o.sessionId = `${o.sessionId}#left-${o.id.slice(0, 8)}`;
+          o.chatId = undefined;
+          this.emit({ checklist: o, kind: 'updated' }, o.updatedAt);
+        }
       }
     c.sessionId = sessionId;
     c.chatId = chat?.id;
@@ -847,6 +875,11 @@ export class ChecklistStore {
       // Every result tells Claude the user is away, not just the ones that read the checklist. (A read puts it first.)
       const away = res.isError || name === 'checklist_read' ? undefined : this.awayNoteFor(sessionId, 'auto');
       if (away) res.content.push({ type: 'text', text: away });
+      const told = this.notices.get(sessionId);
+      if (told) {
+        this.notices.delete(sessionId);
+        for (const text of told) res.content.push({ type: 'text', text });
+      }
       if (this.host === 'mod') for (const c of res.content) if (c.type === 'text') c.text = forMod(c.text);
       return res;
     } catch (e: any) {
@@ -879,6 +912,8 @@ export class ChecklistStore {
     c = {
       id: randomUUID(),
       sessionId,
+      chatId: this.chatOfSession.get(sessionId)?.id,
+      chatName: this.chatOfSession.get(sessionId)?.name,
       title: str(title, 80) ?? 'Things to do',
       folder,
       createdAt: Date.now(),

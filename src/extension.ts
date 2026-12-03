@@ -149,7 +149,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
   /** Lets the user pick a running chat for a checklist that has lost its own. */
   const reconnectChat = async (c: Checklist) => {
     ws?.prune();
-    const taken = new Set(store.all().filter((o) => o !== c).map((o) => o.sessionId));
+    // A chat that only has an empty checklist (it made one on resuming) is still free: that one makes way.
+    const taken = new Set(store.all().filter((o) => o !== c && (o.tasks.length || o.questions.length)).map((o) => o.sessionId));
     const chats = [...(ws?.sessions.entries() ?? [])]
       .filter(([id]) => ws!.isAlive(id) && !taken.has(id))
       .sort((a, b) => b[1].lastSeen - a[1].lastSeen);
@@ -163,7 +164,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
       chats.map(([id, s]) => ({
         label: s.chat?.name || (s.cwd ? s.cwd.split(/[\\/]/).filter(Boolean).pop()! : 'Claude chat'),
         description: s.cwd,
-        detail: `Last active ${new Date(s.lastSeen || Date.now()).toLocaleTimeString()}`,
+        detail: `Last active ${new Date(s.lastSeen || Date.now()).toLocaleTimeString()}${s.chat ? `, chat ${s.chat.id.slice(0, 8)}` : ''}`,
         id,
       })),
       { placeHolder: `Which chat should "${c.title}" belong to?` }
@@ -291,6 +292,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   };
   ws.onSessionsChange(() => {
     panels.refreshAll();
+    tree.refresh(); // the sidebar says whether each chat is connected
     matchTerminals();
   });
   ctx.subscriptions.push(

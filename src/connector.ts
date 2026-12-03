@@ -36,7 +36,9 @@ function readChat(): ChatInfo | undefined {
       try {
         const rec = JSON.parse(fs.readFileSync(path.join(d, 'sessions', `${pid}.json`), 'utf8'));
         if (rec && typeof rec.sessionId === 'string' && rec.sessionId) {
-          chat = { id: rec.sessionId, name: typeof rec.name === 'string' && rec.name ? rec.name : undefined };
+          // A name Claude Code made up from the folder ("my-app-1a") says nothing about the chat: leave it out.
+          const named = typeof rec.name === 'string' && rec.name && (!rec.nameSource || rec.nameSource !== 'derived');
+          chat = { id: rec.sessionId, name: named ? rec.name : undefined };
           break find;
         }
       } catch {

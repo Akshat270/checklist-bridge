@@ -868,9 +868,11 @@
     $('#chatline').hidden = !chat;
     if (chat) {
       $('#chat-dot').className = 'dot' + (chat.live ? ' on' : '');
-      $('#chat-text').textContent = chat.live
+      const text = chat.live
         ? `${chat.name ? `Chat "${chat.name}"` : 'Chat'} connected. ${chat.how ? chat.how[0].toUpperCase() + chat.how.slice(1) + '.' : ''}`
         : `No chat connected${chat.name ? ` (was "${chat.name}")` : ''}.`;
+      // Only when it changed: a live region says its text again each time it is written.
+      if ($('#chat-text').textContent !== text) $('#chat-text').textContent = text;
       $('#chat-fix').hidden = chat.live || !!locked;
     }
     $('#task-count').textContent = [list.tasks.length && plural(list.tasks.length, 'task', 'tasks'), liveQs && plural(liveQs, 'question', 'questions')].filter(Boolean).join(', ');
