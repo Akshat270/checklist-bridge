@@ -33,7 +33,16 @@ export interface WindowServer {
 
 const MAX_WAIT_MIN = 25;
 
-export function createWindowServer(store: ChecklistStore, token: string, log: (s: string) => void = () => {}): WindowServer {
+/**
+ * `onCall` runs on every call from a chat (and its hello when it starts), before the call is handled: it can give
+ * the chat the checklist it had before it was restarted.
+ */
+export function createWindowServer(
+  store: ChecklistStore,
+  token: string,
+  log: (s: string) => void = () => {},
+  onCall: (sessionId: string, s: SessionInfo) => void = () => {}
+): WindowServer {
   const expected = Buffer.from(`Bearer ${token}`);
   const sessions = new Map<string, SessionInfo>();
   type Waiter = ((r: ToolResult) => void) & { res?: http.ServerResponse };
@@ -212,6 +221,11 @@ export function createWindowServer(store: ChecklistStore, token: string, log: (s
       if (typeof msg.tool !== 'string') {
         res.writeHead(400).end();
         return;
+      }
+      try {
+        onCall(msg.sessionId, s);
+      } catch (e) {
+        log(`Could not look up this chat: ${e}`);
       }
       if (before !== key()) changed();
       if (msg.tool === '__hello') return send({ ok: true });

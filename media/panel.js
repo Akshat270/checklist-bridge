@@ -8,6 +8,8 @@
   let routes = { waiting: false, channel: false, terminal: false };
   // Why this checklist is read-only right now (it is with the Claude Code mod), or '' when it isn't.
   let locked = '';
+  // The Claude Code chat this checklist belongs to: its name, if known, and whether it has ended.
+  let chat = { ended: false };
   const qDrafts = {}; // qid -> { picks, other, note } as typed here
   const qTimers = {};
   const openDetails = new Set(); // "q1/o2": an option's Details you opened
@@ -24,6 +26,7 @@
   const I = {
     hide: svg('<path d="M2 8s2.2-4.2 6-4.2S14 8 14 8s-2.2 4.2-6 4.2S2 8 2 8z"/><path d="M3 13 13 3"/>'),
     close: svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
+    chat: svg('<path d="M3 3h10c.6 0 1 .4 1 1v6c0 .6-.4 1-1 1H7.5L4.5 13.5V11H3c-.6 0-1-.4-1-1V4c0-.6.4-1 1-1z"/>'),
     folder: svg('<path d="M2 4.5c0-.6.4-1 1-1h3l1.5 1.5H13c.6 0 1 .4 1 1V12c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z"/>'),
     chev: svg('<path d="m4 6 4 4 4-4"/>', 'chev'),
     check: svg('<path d="m3.5 8.3 3 3 6-6.6"/>'),
@@ -75,6 +78,10 @@
     }, id);
   /** Words only a screen reader hears, for things the eye gets from a colour or an icon. */
   const sr = (text) => text && h('span', { class: 'sr' }, text);
+  /** True when some of the text inside `el` is selected. */
+  const hasSelectionIn = (el) => { const s = getSelection(); return !!s && !s.isCollapsed && (el.contains(s.anchorNode) || el.contains(s.focusNode)); };
+  /** A click waits this long, so a double or triple click (selecting a word or line) can cancel it before the row moves. */
+  const CLICK_WAIT = 250;
   /**
    * A row: the whole of it opens and shuts on a click. For the keyboard and screen readers, only the middle (the text) is
    * the button, so the checkbox, Share and the id next to it stay controls of their own instead of sitting inside a button.
@@ -86,10 +93,19 @@
         toggle(t, true);
       }
     };
-    return h('div', { class: 'row', onclick: () => toggle(t) },
+    // Selecting text (to copy it) must not open or shut the row: a drag ends in a click too, and a double or
+    // triple click starts with a plain one. So a click toggles after a short wait, unless a selection is there by then.
+    let pending = 0;
+    const onclick = (e) => {
+      clearTimeout(pending);
+      if (e.detail > 1 || hasSelectionIn(e.currentTarget)) return;
+      pending = setTimeout(() => { if (!hasSelectionIn(row)) toggle(t); }, CLICK_WAIT);
+    };
+    const row = h('div', { class: 'row', onclick },
       lead,
       h('div', { class: 'row-main', 'data-key': 'row', role: 'button', tabindex: '0', 'aria-expanded': String(open), onkeydown: toggleKey }, main),
       h('div', { class: 'right' }, right));
+    return row;
   }
 
   function toast(text) {
@@ -847,6 +863,9 @@
     if (!list) return;
     $('#title').textContent = list.title;
     document.title = list.title;
+    $('#chat-name').textContent = chat.name || '';
+    $('#chat').hidden = !chat.name;
+    $('#chat').title = chat.name ? `The Claude chat this checklist belongs to: ${chat.name}` : '';
     $('#folder-name').textContent = list.folder;
     $('#folder').hidden = !list.folder;
     const liveQs = list.questions.filter((q) => !q.retired).length;
@@ -890,6 +909,11 @@
     $('#locked').hidden = !locked;
     $('#locked-text').textContent = locked;
     $('#list').inert = !!locked;
+    // Its chat has ended: nothing shared here reaches Claude, so say so, and which chat it was.
+    $('#ended').hidden = !chat.ended || !!locked;
+    $('#ended-text').textContent = chat.name
+      ? `Its chat, “${chat.name}”, has ended. Claude won't see what you share here.`
+      : "Its chat has ended. Claude won't see what you share here.";
     for (const id of ['away-btn', 'close']) $('#' + id).disabled = !!locked;
     renderAway();
     // "Send now" hands over everything not read yet in one go, so show exactly one control:
@@ -1197,9 +1221,10 @@
           <button class="icon-btn" id="hide" title="Hide. Show it again from the Claude checklists sidebar." aria-label="Hide checklist">${I.hide}</button>
           <button class="icon-btn" id="close" title="Close this checklist for good" aria-label="Close checklist">${I.close}</button>
         </div>
-        <div class="sub"><span class="folder" id="folder">${I.folder}<span id="folder-name"></span></span><span id="task-count"></span></div>
+        <div class="sub"><span class="chat" id="chat" hidden>${I.chat}<span id="chat-name"></span></span><span class="folder" id="folder">${I.folder}<span id="folder-name"></span></span><span id="task-count"></span></div>
       </header>
       <div class="waiting" id="waiting" hidden role="status"><span class="pulse"></span>Claude is waiting for you. Whatever you share reaches it right away.</div>
+      <div class="ended" id="ended" hidden role="status">${I.chat}<span id="ended-text"></span></div>
       <div class="locked" id="locked" hidden role="status"><span id="locked-text"></span><button class="btn small" id="unlock">Switch back to VS Code</button></div>
       <div class="away-wrap" id="away"><div class="away-inner" id="away-inner"></div></div>
       <div class="progress" id="progress"><div class="bar" id="bar"></div><div class="progress-label" id="progress-label"></div></div>
@@ -1244,6 +1269,7 @@
       }
       routes = m.routes || routes;
       locked = m.locked || '';
+      chat = m.chat || { ended: false };
       awayGot = Date.now();
       render();
       // The one authored moment: after sharing the current task, the next one opens in its place.

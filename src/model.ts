@@ -70,10 +70,25 @@ export interface Question {
   retired?: { at: number; reason?: string };
 }
 
+/** The Claude Code chat a checklist belongs to, as read from Claude Code's own files (chats.ts). */
+export interface ChatRef {
+  /** The chat's Claude Code process (none for a chat in the Claude Code mod: its calls come with no process). */
+  pid?: number;
+  /** When that process started, as Claude Code wrote it down: tells it apart from a later process with the same id. */
+  procStart?: string;
+  /** Claude Code's session id, which names the chat's transcript. */
+  session?: string;
+  /** The chat's name as the user sees it (its title in the Claude panel, or the name they gave it). */
+  name?: string;
+  startedAt?: number;
+}
+
 export interface Checklist {
   id: string;
   sessionId: string;
   title: string;
+  /** Kept with the checklist, so its chat can still be named once the chat has ended. */
+  chat?: ChatRef;
   folder: string;
   createdAt: number;
   updatedAt: number;
@@ -689,6 +704,22 @@ export class ChecklistStore {
     const c = this.lists.get(listId);
     if (!c || c.hidden === hidden) return;
     c.hidden = hidden;
+    this.emit({ checklist: c, kind: 'updated' });
+  }
+
+  /** The checklist's chat goes by another name now: the same Claude Code chat, running again in a new process. */
+  moveToSession(listId: string, sessionId: string) {
+    const c = this.lists.get(listId);
+    if (!c || c.sessionId === sessionId) return;
+    c.sessionId = sessionId;
+    this.emit({ checklist: c, kind: 'updated' });
+  }
+
+  /** What we found out about the checklist's chat. Only changes are saved. */
+  setChat(listId: string, chat: ChatRef) {
+    const c = this.lists.get(listId);
+    if (!c || JSON.stringify(c.chat) === JSON.stringify(chat)) return;
+    c.chat = chat;
     this.emit({ checklist: c, kind: 'updated' });
   }
 
