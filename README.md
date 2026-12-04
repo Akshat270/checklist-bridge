@@ -91,7 +91,7 @@ This installs the VS Code extension. Don't use VS Code? [Install the Claude Code
    ```
    code --install-extension Akshat270.checklist-bridge
    ```
-   <sub>No Marketplace access (for example in Cursor or VSCodium)? [Download the `.vsix`](https://github.com/Akshat270/checklist-bridge/raw/main/releases/checklist-bridge-0.8.1.vsix), then in the Extensions view click `…` → **Install from VSIX…** and pick the file.</sub>
+   <sub>No Marketplace access (for example in Cursor or VSCodium)? [Download the `.vsix`](https://github.com/Akshat270/checklist-bridge/raw/main/releases/checklist-bridge-0.9.0.vsix), then in the Extensions view click `…` → **Install from VSIX…** and pick the file.</sub>
 2. That's it: the extension connects itself to Claude Code the first time VS Code starts, and tells you when it's done. There's no command to type.
 3. Start a **new** Claude chat (Claude Code loads tools when a chat starts). Run `/mcp` to check that `checklist` is connected.
 
@@ -171,9 +171,9 @@ When Claude needs a decision that doesn't have to happen right now, like which p
 - Pick an option (or several, if Claude allows it), or choose **Something else** and type your own answer. Add a note or screenshots if you like, then press **Share answer**.
 - Claude sees your answer the next time it reads the checklist. To hand it over straight away, press **Send now**.
 
-### Which chat a checklist belongs to
+### Connecting a checklist to another chat
 
-Each checklist belongs to one Claude chat. The sidebar shows **● chat connected** or **○ no chat**, and the top of the checklist says the same, with the chat's name when there is one. When you close VS Code and open it again, resume the chat in Claude Code: it gets its checklist back. If a checklist shows **no chat**, press **Connect to a chat…** and pick the chat it should belong to. The checklist file keeps the chat's id and, if you gave the chat a name, that name. They stay on your computer with the rest of the checklist.
+A resumed chat gets its checklist back by itself. If it doesn't, or the checklist says its chat has ended, press **Connect to a chat…** at the top of the checklist, on its row in the **Claude checklists** list, or run *Checklist Bridge: Connect to a chat…*. Pick the running chat that should have it. If that chat only has an empty checklist, the empty one makes way.
 
 ### How "Send now" reaches Claude
 
@@ -201,11 +201,15 @@ While you're away, the card shows the time left with a bar that shrinks. Press *
 ## The checklist in detail
 
 - **One checklist per chat.** Each chat's checklist opens in the VS Code window where that chat is running. Two agents in the same window get two separate checklists.
+- **Every checklist names its chat.** The tab, the top of the checklist and the sidebar list show the chat's title, or the name you gave it with `/rename`. A chat with no title yet is shown by when it started.
+- **Closed chats are marked.** When a chat ends, its checklist says so at the top and the sidebar list shows *(chat ended)*. Nothing you share there reaches Claude.
+- **A reopened chat keeps its checklist.** Resume a chat, or reload VS Code, and the chat gets its checklist back, with everything you shared.
 - **The next task stands out.** It's already open and highlighted, in its place: first among the tasks without a group, or inside its own group. An urgent task becomes the next task and turns it red. If the next task is in a group you collapsed, the group opens; after you share a task, the panel scrolls to the next one. Everything else is a one-line row you can click to open.
 - **Share tasks one at a time.** Tick a task, optionally add a note or screenshots (paste, drag in, or click the picture icon in the note box), and press **Share**. Tick several and **Share all**. You can also share a task as *not done*, with a note saying what went wrong.
 - **Claude only sees what you share.** The progress bar counts shared tasks only. Shared tasks move to **Shared with Claude**, which shows whether Claude has read each one. **Take back** hides a task from Claude again so you can change it.
 - **Every item has an id.** The small label at the right edge of each task and question (t1, q2…) is the name Claude uses for it. Click it to copy it, then paste it into the chat.
 - **Claude can organise the list.** It can tag tasks (*urgent*, *important*, *quick*, *optional*, *blocked*), group them, reword them and remove ones that are no longer needed. Tags decide the order of tasks that can be done in any order. When steps must be done one after another, Claude puts them in an ordered group: they show as numbered steps in its order, and tags never move them. It can reorder the steps later if the plan changes. For a roadmap with stages (set up, then testing, then wrap up), Claude can also put the groups themselves in order: they show as Phase 1 of 3, Phase 2 of 3 and so on, and the steps are numbered across all of them.
+- **Finished checklists put themselves away.** When nothing is left for you to do and nothing has happened on a checklist for a week, its tab closes; it stays in the sidebar list. A week later, if it is still untouched, it is closed for good. If you open it again, it stays. Anything new on it starts the wait again.
 - **Hide or close.** Closing a tab only hides that checklist. The **Claude checklists** icon in the activity bar lists every checklist with show, hide and close. Click one in the list to open it and bring it to the front. Closing a checklist for good asks first, and says what is still waiting on you (tasks not shared, questions not answered, answers not shared). It tells Claude, and the next tasks it adds start a new checklist.
 - **Works with the keyboard and screen readers.** Tab moves through the checklist. Enter or Space opens and shuts a task. In a question, the arrow keys move between the choices. Enter shows a screenshot full size, and Escape closes it. Screen readers say what the colours and icons show: urgent, shared as done or not done, and whether Claude has read it.
 - **Nothing is lost on reload.** Checklists survive a window reload.

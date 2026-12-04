@@ -2,7 +2,7 @@
 // waits here (checklist_wait), and long-polls here for pushed updates (channels).
 import * as http from 'http';
 import { timingSafeEqual } from 'crypto';
-import { ChecklistStore, ChatInfo, ToolResult, tidyText } from './model';
+import { ChecklistStore, ToolResult, tidyText } from './model';
 
 export interface SessionInfo {
   /** Process ids from the connector's parent upwards (Claude Code, its shell, terminal...). */
@@ -12,8 +12,8 @@ export interface SessionInfo {
   /** The connector is currently long-polling for pushes (channel delivery is live). */
   polling: boolean;
   lastCall: number;
-  /** Who the chat is (its Claude Code id and name), once its connector has said. */
-  chat?: ChatInfo;
+  /** The nearest process up the chain that is Claude Code itself, when something sits between it and the connector. */
+  claude?: number;
   /** The folder the chat works in. */
   cwd?: string;
   /** When the chat last called or polled. */
@@ -37,7 +37,16 @@ export interface WindowServer {
 
 const MAX_WAIT_MIN = 25;
 
-export function createWindowServer(store: ChecklistStore, token: string, log: (s: string) => void = () => {}): WindowServer {
+/**
+ * `onCall` runs on every call from a chat (and its hello when it starts), before the call is handled: it can give
+ * the chat the checklist it had before it was restarted.
+ */
+export function createWindowServer(
+  store: ChecklistStore,
+  token: string,
+  log: (s: string) => void = () => {},
+  onCall: (sessionId: string, s: SessionInfo) => void = () => {}
+): WindowServer {
   const expected = Buffer.from(`Bearer ${token}`);
   const sessions = new Map<string, SessionInfo>();
   type Waiter = ((r: ToolResult) => void) & { res?: http.ServerResponse };
@@ -168,21 +177,12 @@ export function createWindowServer(store: ChecklistStore, token: string, log: (s
       }
       const s = session(msg.sessionId);
       s.lastSeen = Date.now();
-      const key = () => JSON.stringify([s.ancestors, s.channel, s.polling]);
+      const key = () => JSON.stringify([s.ancestors, s.channel, s.polling, s.claude]);
       const before = key();
       if (msg.process && Array.isArray(msg.process.ancestors)) {
         s.ancestors = msg.process.ancestors.filter((n: unknown) => Number.isInteger(n)).slice(0, 16);
         s.channel = msg.process.channel === true;
-      }
-      const chat = msg.chat;
-      if (chat && typeof chat.id === 'string' && chat.id && chat.id.length <= 200) {
-        const name = tidyText(chat.name);
-        const info: ChatInfo = { id: chat.id, name };
-        if (s.chat?.id !== info.id || s.chat?.name !== info.name) {
-          s.chat = info;
-          changed();
-        }
-        if (store.attachChat(msg.sessionId, info, (id) => sessions.has(id) && isAlive(id))) changed();
+        s.claude = Number.isInteger(msg.process.claude) ? msg.process.claude : undefined;
       }
       if (typeof msg.cwd === 'string') s.cwd = tidyText(msg.cwd, 1000);
       const send = (obj: object) => {
@@ -228,6 +228,11 @@ export function createWindowServer(store: ChecklistStore, token: string, log: (s
         res.writeHead(400).end();
         return;
       }
+      try {
+        onCall(msg.sessionId, s);
+      } catch (e) {
+        log(`Could not look up this chat: ${e}`);
+      }
       if (before !== key()) changed();
       if (msg.tool === '__hello') return send({ ok: true });
       s.lastCall = Date.now();
@@ -252,7 +257,6 @@ export function createWindowServer(store: ChecklistStore, token: string, log: (s
       for (const id of [...sessions.keys()]) {
         if (isAlive(id)) continue;
         sessions.delete(id);
-        store.forgetSession(id);
         queued.delete(id);
         polls.get(id)?.([]);
         polls.delete(id);

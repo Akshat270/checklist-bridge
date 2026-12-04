@@ -3,11 +3,8 @@
 // It is also a Claude Code *channel*, so "Send now" in VS Code can push updates into the chat.
 import * as http from 'http';
 import * as readline from 'readline';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
 import { execFile } from 'child_process';
-import { TOOLS, SERVER_INSTRUCTIONS, ToolResult, ChatInfo, tidyText } from './model';
+import { TOOLS, SERVER_INSTRUCTIONS, ToolResult } from './model';
 import { pickWindow, readWindows, WindowInfo } from './registry';
 
 const VERSION = '0.4.5';
@@ -16,41 +13,6 @@ const cwd = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 // One checklist per chat: the parent process is the Claude Code session that spawned us,
 // so its PID stays the same if Claude Code restarts this connector mid-chat.
 const sessionId = `${process.env.CHECKLIST_BRIDGE_SESSION ?? ''}${process.ppid}-${cwd}`;
-/**
- * Who this chat is, as Claude Code knows it: its own id and name. The process id above changes every time
- * the chat is resumed (after VS Code was closed, say); this does not, so the window can give the chat its
- * checklist back. Read from Claude Code's record of its running chats, keyed by the process that started us. The CLAUDE_CODE_SESSION_ID variable is not used: a Claude started from inside another chat inherits it, and two chats would share one checklist.
- */
-let chatCache: { at: number; key: string; chat?: ChatInfo } | undefined;
-function readChat(): ChatInfo | undefined {
-  // Claude Code is the nearest process up the chain with a record, which is our parent unless something
-  // (a .cmd shim on Windows, a shell) sits between us. A miss is looked up again at once, the file may not be written yet.
-  // Only that process (and our parent), never one further up: a Claude started from inside another chat must not take the outer chat's id.
-  const pids = [...new Set([process.ppid, ...(procInfo.claude ? [procInfo.claude] : [])])];
-  const key = pids.join(',');
-  if (chatCache && chatCache.key === key && chatCache.chat && Date.now() - chatCache.at < 10_000) return chatCache.chat;
-  let chat: ChatInfo | undefined;
-  // The folder Claude Code itself uses: CLAUDE_CONFIG_DIR if it is set, else ~/.claude.
-  const dirs = [process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')];
-  find: for (const pid of pids)
-    for (const d of dirs) {
-      try {
-        const rec = JSON.parse(fs.readFileSync(path.join(d, 'sessions', `${pid}.json`), 'utf8'));
-        if (rec && typeof rec.sessionId === 'string' && rec.sessionId) {
-          // A name Claude Code made up from the folder ("my-app-1a") says nothing about the chat: leave it out.
-          const name = !rec.nameSource || rec.nameSource !== 'derived' ? tidyText(rec.name) : undefined;
-          chat = { id: rec.sessionId.slice(0, 200), name };
-          break find;
-        }
-      } catch {
-        /* not there */
-      }
-    }
-  if (chat?.id !== chatCache?.chat?.id) log(chat ? `This chat is ${chat.id}${chat.name ? ` ("${chat.name}")` : ''}.` : 'Claude Code has not said which chat this is yet.');
-  chatCache = { at: Date.now(), key, chat };
-  return chat;
-}
-
 let client = 'claude';
 let current: WindowInfo | undefined;
 
@@ -116,7 +78,7 @@ async function detectProcess(): Promise<void> {
 /* ------------------------------------------------------------ talking to the VS Code window */
 
 function post(w: WindowInfo, path: string, body: object, timeoutMs: number, signal?: AbortSignal): Promise<any> {
-  const data = JSON.stringify({ chat: readChat(), ...body });
+  const data = JSON.stringify(body);
   return new Promise((resolve, reject) => {
     const req = http.request(
       {
@@ -212,7 +174,7 @@ async function call(tool: string, args: any, signal?: AbortSignal): Promise<Tool
 }
 
 /**
- * Tell the window who this chat is, and again whenever the window is a different one or has restarted
+ * Tell the window this chat is here (its processes, whether it takes pushes), and again whenever the window is a different one or has restarted
  * (a reload forgets every chat), so the sidebar and "Send now" know this chat without waiting for its next call.
  */
 let greeted = '';

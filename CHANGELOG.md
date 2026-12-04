@@ -1,9 +1,15 @@
 # Changelog
 
 ## Unreleased
-- **Fixed:** a checklist no longer loses its chat when VS Code is closed and opened again. When you resume a chat, it gets its own checklist back instead of starting a new, empty one.
-- **New:** you can now see which chat each checklist belongs to. The sidebar and the top of each checklist say whether its chat is connected. The chat's name is shown when Claude Code gives one.
-- **New:** if a checklist has lost its chat, press **Connect to a chat…** (in the sidebar or at the top of the checklist) and pick a running chat for it.
+- **New:** if a checklist's chat has ended, or a chat you resumed didn't get its checklist back, press **Connect to a chat…** (at the top of the checklist, in the **Claude checklists** list, or from the Command Palette) and pick the chat that should have it.
+- **Fixed:** after VS Code reloads, a chat that is still running is known again within seconds, so **Send now** works without waiting for the chat's next message.
+- **Fixed:** a chat's name and its checklist are also found when something sits between Claude Code and Checklist Bridge, as can happen on Windows.
+
+## 0.9.0
+- **Each checklist names its chat.** Its tab, the top of the checklist and the **Claude checklists** list show the chat's title from the Claude panel, or the name you gave it with `/rename`. With several chats in one project, you can tell their checklists apart. If the chat has no title yet, it shows when the chat started.
+- **You see when a chat has ended.** When you close a chat, its checklist says so at the top, and the list shows *(chat ended)*. Claude won't see what you share there, so you know before you spend time on it.
+- **A chat you reopen gets its checklist back.** Resume a chat, or reload VS Code, and Claude keeps the same checklist instead of starting a new one.
+- **Finished checklists put themselves away.** When nothing is left for you to do on a checklist and nothing has happened on it for a week, its tab closes. It stays in the **Claude checklists** list. If it's still untouched a week later, it's closed for good. Open it again and it stays until you close it, and anything new on it starts the wait again.
 
 ## 0.8.1
 - **Fixed:** you can now select and copy the text of a task or question. Selecting it no longer opens or closes the task.

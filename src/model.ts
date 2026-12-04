@@ -70,14 +70,35 @@ export interface Question {
   retired?: { at: number; reason?: string };
 }
 
+/**
+ * A name or folder that came from outside (Claude Code's record of a chat), made safe to show and to log:
+ * its first line only, with control characters and invisible direction marks left out, and not too long.
+ */
+export function tidyText(s: unknown, max = 120): string | undefined {
+  if (typeof s !== 'string') return undefined;
+  const t = s.split(/[\r\n]/)[0].replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim();
+  return t ? t.slice(0, max) : undefined;
+}
+
+/** The Claude Code chat a checklist belongs to, as read from Claude Code's own files (chats.ts). */
+export interface ChatRef {
+  /** The chat's Claude Code process (none for a chat in the Claude Code mod: its calls come with no process). */
+  pid?: number;
+  /** When that process started, as Claude Code wrote it down: tells it apart from a later process with the same id. */
+  procStart?: string;
+  /** Claude Code's session id, which names the chat's transcript. */
+  session?: string;
+  /** The chat's name as the user sees it (its title in the Claude panel, or the name they gave it). */
+  name?: string;
+  startedAt?: number;
+}
+
 export interface Checklist {
   id: string;
   sessionId: string;
-  /** Claude Code's own id for the chat. It stays the same when the chat is resumed, unlike `sessionId`, which follows the process. */
-  chatId?: string;
-  /** The chat's name, as Claude Code shows it. */
-  chatName?: string;
   title: string;
+  /** Kept with the checklist, so its chat can still be named once the chat has ended. */
+  chat?: ChatRef;
   folder: string;
   createdAt: number;
   updatedAt: number;
@@ -101,22 +122,11 @@ export interface Checklist {
   awayMidnight?: number;
   /** How long the user said they would be away, for the panel's bar. */
   awayMs?: number;
+  /** Hidden because nothing was left to do for a while (`hiddenAt`); closed a week later. `kept`: the user opened it again. */
+  tidy?: { hiddenAt: number; kept?: boolean };
 }
 
 export interface CallMeta { cwd?: string; client?: string }
-
-/**
- * A name or folder that came from outside (Claude Code's record of a chat), made safe to show and to log:
- * its first line only, with control characters and invisible direction marks left out, and not too long.
- */
-export function tidyText(s: unknown, max = 120): string | undefined {
-  if (typeof s !== 'string') return undefined;
-  const t = s.split(/[\r\n]/)[0].replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim();
-  return t ? t.slice(0, max) : undefined;
-}
-
-/** A chat as its connector reports it. */
-export interface ChatInfo { id: string; name?: string }
 
 export type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 export interface ToolResult { content: Content[]; isError?: boolean }
@@ -502,96 +512,6 @@ export class ChecklistStore {
     return found;
   }
 
-  /** The chat each running connection says it is, so a checklist it makes is the chat's from the start. */
-  private chatOfSession = new Map<string, ChatInfo>();
-  /** Things to tell Claude with its next result (a checklist of its was set aside), by connection. */
-  private notices = new Map<string, string[]>();
-
-  /**
-   * A chat tells us who it is. Its checklists are handed to its current connection, so a resumed chat (a new
-   * process, so a new `sessionId`) keeps them. A checklist made before ids were known is claimed by the chat
-   * that is using it. `live` says whether a connection is still running: a checklist is never taken from a
-   * chat that is still running (the same chat open twice), and checklists the mod has are left alone.
-   */
-  attachChat(sessionId: string, chat: ChatInfo, live: (sessionId: string) => boolean = () => false): boolean {
-    let changed = false;
-    const free = (o: Checklist) => !this.lockedFor(o);
-    chat = { id: chat.id, name: tidyText(chat.name) };
-    this.chatOfSession.set(sessionId, chat);
-    // This connection moved to another chat (`/clear`, or a resume inside Claude Code): the checklists of the
-    // chat it left stay with that chat (they come back if it does) but are no longer connected here.
-    for (const o of this.lists.values())
-      if (o.sessionId === sessionId && o.chatId && o.chatId !== chat.id && free(o)) {
-        o.sessionId = `${sessionId}#left-${o.id.slice(0, 8)}`;
-        this.emit({ checklist: o, kind: 'updated' }, o.updatedAt);
-        changed = true;
-      }
-    const mine = [...this.lists.values()].filter((c) => c.chatId === chat.id && free(c));
-    if (!mine.some((c) => !c.closed)) {
-      const c = this.forSession(sessionId);
-      if (c && !c.closed && !c.chatId && free(c)) mine.push(c);
-    }
-    let ours: Checklist | undefined;
-    for (const c of mine) {
-      if (c.sessionId !== sessionId && live(c.sessionId)) continue; // another running process has this chat's checklist
-      const was = [c.sessionId, c.chatId, c.chatName];
-      c.sessionId = sessionId;
-      c.chatId = chat.id;
-      if (chat.name) c.chatName = chat.name;
-      if (was[0] !== c.sessionId || was[1] !== c.chatId || was[2] !== c.chatName) {
-        this.emit({ checklist: c, kind: 'updated' }, c.updatedAt);
-        changed = true;
-      }
-      if (!c.closed) ours = c;
-    }
-    // The chat made another checklist before its id was known (its first call came too early). Only one can
-    // be its checklist: an empty one goes; one with something in it stays, set aside, and Claude is told.
-    if (ours)
-      for (const o of [...this.lists.values()]) {
-        if (o === ours || o.closed || o.chatId || o.sessionId !== sessionId || !free(o)) continue;
-        if (!o.tasks.length && !o.questions.length) this.close(o.id);
-        else {
-          o.sessionId = `${sessionId}#stray-${o.id.slice(0, 8)}`;
-          this.emit({ checklist: o, kind: 'updated' }, o.updatedAt);
-          this.notices.set(sessionId, [
-            ...(this.notices.get(sessionId) ?? []),
-            `Note: the checklist "${o.title}" you made a moment ago was set aside, because this chat already has a checklist, "${ours.title}". ` +
-              'Its items (and their ids) are not in the checklist you are working on. Add them again if you still need them.',
-          ]);
-        }
-        changed = true;
-      }
-    return changed;
-  }
-
-  /** A connection has ended: forget what was kept for it. */
-  forgetSession(sessionId: string) {
-    this.chatOfSession.delete(sessionId);
-    this.notices.delete(sessionId);
-  }
-
-  /**
-   * The user picked a chat for this checklist (when it lost its own). That chat's other checklists give it up:
-   * an empty one is closed, one with something in it is set aside.
-   */
-  connectTo(listId: string, sessionId: string, chat?: ChatInfo) {
-    const c = this.lists.get(listId);
-    if (!c || this.lockedFor(c)) return;
-    for (const o of this.lists.values())
-      if (o !== c && o.sessionId === sessionId && !o.closed) {
-        if (!o.tasks.length && !o.questions.length) this.close(o.id);
-        else {
-          o.sessionId = `${o.sessionId}#left-${o.id.slice(0, 8)}`;
-          o.chatId = undefined;
-          this.emit({ checklist: o, kind: 'updated' }, o.updatedAt);
-        }
-      }
-    c.sessionId = sessionId;
-    c.chatId = chat?.id;
-    c.chatName = chat?.name ?? c.chatName;
-    this.emit({ checklist: c, kind: 'updated' }, c.updatedAt);
-  }
-
   /* ---------- actions from the panel (the user) ---------- */
 
   private item(listId: string, id: string): Item | undefined {
@@ -797,12 +717,80 @@ export class ChecklistStore {
     this.emit({ checklist: c, kind: 'updated' });
   }
 
+  /** The checklist's chat goes by another name now: the same Claude Code chat, running again in a new process. */
+  moveToSession(listId: string, sessionId: string) {
+    const c = this.lists.get(listId);
+    if (!c || c.sessionId === sessionId) return;
+    c.sessionId = sessionId;
+    this.emit({ checklist: c, kind: 'updated' });
+  }
+
+  /**
+   * The user picked a running chat for this checklist (when it lost its own). That chat's other checklists give it
+   * up: an empty one is closed, one with something in it is set aside (it keeps its place in the list, unconnected).
+   */
+  connectTo(listId: string, sessionId: string, chat?: ChatRef) {
+    const c = this.lists.get(listId);
+    if (!c || this.lockedFor(c)) return;
+    for (const o of this.lists.values())
+      if (o !== c && o.sessionId === sessionId && !o.closed) {
+        if (!o.tasks.length && !o.questions.length) this.close(o.id);
+        else {
+          o.sessionId = `${sessionId}#left-${o.id.slice(0, 8)}`;
+          o.chat = undefined;
+          this.emit({ checklist: o, kind: 'updated' }, o.updatedAt);
+        }
+      }
+    c.sessionId = sessionId;
+    c.chat = chat;
+    this.emit({ checklist: c, kind: 'updated' }, c.updatedAt);
+  }
+
+  /** What we found out about the checklist's chat. Only changes are saved. */
+  setChat(listId: string, chat: ChatRef) {
+    const c = this.lists.get(listId);
+    if (!c || JSON.stringify(c.chat) === JSON.stringify(chat)) return;
+    c.chat = chat;
+    this.emit({ checklist: c, kind: 'updated' });
+  }
+
   close(listId: string) {
     const c = this.lists.get(listId);
     if (!c || c.closed) return;
     c.closed = true;
     c.awayUntil = c.awayLabel = c.awayMs = c.awayMidnight = undefined;
     this.emit({ checklist: c, kind: 'closed' });
+  }
+
+  /**
+   * Put away checklists with nothing left to do: hidden once nothing has happened on them for `idleMs`, closed
+   * TIDY_CLOSE_MS after that. Something new (Claude adds or reads, the user shares) starts the wait again; one
+   * the user opened again is left alone until then. Returns what it hid and closed.
+   */
+  tidy(idleMs: number, now = Date.now()): { hidden: Checklist[]; closed: Checklist[] } {
+    const out = { hidden: [] as Checklist[], closed: [] as Checklist[] };
+    if (!(idleMs > 0)) return out;
+    for (const c of this.all()) {
+      if (c.sessionId.startsWith('demo-') || this.lockedFor(c) || this.isAway(c, now)) continue;
+      const before = JSON.stringify(c.tidy);
+      if (c.tidy && lastActivity(c) > c.tidy.hiddenAt) c.tidy = undefined;
+      const u = this.unread(c);
+      const finished = !stillOpen(c) && !u.tasks.length && !u.questions.length;
+      if (finished && !c.tidy && now - lastActivity(c) >= idleMs) {
+        c.tidy = { hiddenAt: now };
+        if (!c.hidden) out.hidden.push(c);
+        c.hidden = true;
+      } else if (finished && c.tidy && !c.tidy.kept) {
+        if (!c.hidden) c.tidy.kept = true;
+        else if (now - c.tidy.hiddenAt >= TIDY_CLOSE_MS) {
+          this.close(c.id);
+          out.closed.push(c);
+          continue;
+        }
+      }
+      if (JSON.stringify(c.tidy) !== before) this.emit({ checklist: c, kind: 'updated' });
+    }
+    return out;
   }
 
   /** Forget closed checklists after a while (they are kept briefly so Claude can be told). */
@@ -891,11 +879,6 @@ export class ChecklistStore {
       // Every result tells Claude the user is away, not just the ones that read the checklist. (A read puts it first.)
       const away = res.isError || name === 'checklist_read' ? undefined : this.awayNoteFor(sessionId, 'auto');
       if (away) res.content.push({ type: 'text', text: away });
-      const told = this.notices.get(sessionId);
-      if (told) {
-        this.notices.delete(sessionId);
-        for (const text of told) res.content.push({ type: 'text', text });
-      }
       if (this.host === 'mod') for (const c of res.content) if (c.type === 'text') c.text = forMod(c.text);
       return res;
     } catch (e: any) {
@@ -928,8 +911,6 @@ export class ChecklistStore {
     c = {
       id: randomUUID(),
       sessionId,
-      chatId: this.chatOfSession.get(sessionId)?.id,
-      chatName: this.chatOfSession.get(sessionId)?.name,
       title: str(title, 80) ?? 'Things to do',
       folder,
       createdAt: Date.now(),
@@ -1421,6 +1402,18 @@ export function userMidnightBefore(end: number, time: string): number | undefine
 /** "tomorrow " while the away ends after the user's next midnight and that midnight hasn't come yet, else "". */
 export function awayDay(c: Checklist, now = Date.now()): string {
   return c.awayMidnight && now < c.awayMidnight ? 'tomorrow ' : '';
+}
+
+/** How long a checklist with nothing to do stays quiet before it is hidden, and then stays hidden before it is closed. */
+export const TIDY_HIDE_MS = 7 * 24 * 3600_000;
+export const TIDY_CLOSE_MS = 7 * 24 * 3600_000;
+
+/** When anything last happened on the checklist: Claude added or read something, or the user shared or answered. */
+export function lastActivity(c: Checklist): number {
+  let at = Math.max(c.createdAt, c.lastReadAt ?? 0);
+  for (const t of c.tasks) at = Math.max(at, t.addedAt, t.shared?.at ?? 0, t.seenAt ?? 0);
+  for (const q of c.questions) at = Math.max(at, q.addedAt, q.answer?.at ?? 0, q.seenAt ?? 0, q.retired?.at ?? 0);
+  return at;
 }
 
 /** What is still waiting on the user, for the question before a checklist is closed. Empty if nothing is. */

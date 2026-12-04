@@ -11,17 +11,20 @@ export interface ImageSource {
 
 /** How "Send now" can reach a chat right now. */
 export interface Routes { waiting: boolean; channel: boolean; terminal: boolean }
-/** Whether a checklist's chat is connected to this window. */
-export interface ChatStatus { live: boolean; name?: string; how?: string }
 export interface PanelHooks {
   routes(c: Checklist): Routes;
-  chat?(c: Checklist): ChatStatus | undefined;
-  /** Pick another chat for a checklist whose own is gone. */
-  reconnect?(c: Checklist): Promise<void>;
   sendNow(c: Checklist): Promise<void>;
   /** Why checklists can't be changed here right now (they are with the Claude Code mod), if they can't. */
   locked?(c: Checklist | undefined): string | undefined;
+  /** The chat the checklist belongs to: its name, if known, and whether it has ended. */
+  chat?(c: Checklist): ChatView;
+  /** Pick another chat for a checklist whose own has ended. */
+  reconnect?(c: Checklist): Promise<void>;
 }
+export interface ChatView { name?: string; ended: boolean }
+
+/** A checklist's tab: its title, and its chat's name so chats' checklists can be told apart. */
+export const tabTitle = (c: Checklist, chat?: string) => (chat ? `${c.title} · ${chat}` : c.title);
 
 /** Messages that only show or copy, and still work while the checklists are locked. */
 const READ_ONLY = new Set(['flushed', 'ready', 'copy', 'hide', 'unlock']);
@@ -64,7 +67,7 @@ export class Panels {
       if (c.awayMidnight) list.awayMidnightLeft = c.awayMidnight - Date.now();
     }
     // While the checklists are with the Claude Code mod, the panel shows read-only and says why.
-    return { type: 'state', list, routes: this.hooks.routes(c), chat: this.hooks.chat?.(c), locked: this.hooks.locked?.(c) };
+    return { type: 'state', list, routes: this.hooks.routes(c), locked: this.hooks.locked?.(c), chat: this.hooks.chat?.(c) };
   }
 
   /** Re-send state to every visible panel (e.g. when how to reach a chat changes). */
@@ -90,7 +93,7 @@ export class Panels {
     } else {
       p = vscode.window.createWebviewPanel(
         VIEW_TYPE,
-        c.title,
+        this.tabTitle(c),
         { viewColumn: vscode.ViewColumn.Beside, preserveFocus: !opts.focus },
         { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: this.roots() }
       );
@@ -133,8 +136,12 @@ export class Panels {
 
   private closedAt = new Map<string, number>();
 
+  private tabTitle(c: Checklist) {
+    return tabTitle(c, this.hooks.chat?.(c).name);
+  }
+
   private attach(p: vscode.WebviewPanel, c: Checklist) {
-    p.title = c.title;
+    p.title = this.tabTitle(c);
     p.iconPath = vscode.Uri.joinPath(this.extUri, 'media', 'tab.svg');
     p.webview.html = this.html(p.webview);
     p.webview.onDidReceiveMessage((m) => this.onMessage(c.id, m));
@@ -166,7 +173,7 @@ export class Panels {
       p.dispose();
       return;
     }
-    p.title = c.title;
+    p.title = this.tabTitle(c);
     if (this.ready.has(c.id)) p.webview.postMessage(this.state(c, p.webview));
   }
 
