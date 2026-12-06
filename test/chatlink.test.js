@@ -62,7 +62,6 @@ function startWindow() {
 const wwait = (k) => new Promise((r) => waiters.push({ k, r }));
 const panels = async () => (W.send({ cmd: 'panels' }), (await wwait('panels')).panels);
 const until = async (fn, ms = 12000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v || Date.now() > end) return v; await sleep(150); } };
-const onDisk = () => { const d = path.join(ST, 'checklists'); return (fs.existsSync(d) ? fs.readdirSync(d) : []).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'))); };
 
 // A fake Claude Code chat. `wrapped`: a shell or .cmd shim sits between Claude Code and the connector (the stand-in is
 // then called `claude`, so the connector can find it by name).
@@ -103,7 +102,8 @@ function chat(wrapped = false) {
   const N = chat();
   await N.init();
   const picked = async (listTitle) => {
-    const id = onDisk().find((c) => c.title === listTitle).id;
+    const id = (await panels()).find((p) => p.title.startsWith(listTitle))?.id;
+    if (!id) return; // its tab is not open yet
     W.send({ cmd: 'command', name: 'checklistBridge.reconnectChat', args: [id] }); await wwait('done');
   };
   // The window knows N from its hello, before N has made a checklist. It is offered; G (with a checklist) is not.
@@ -112,7 +112,7 @@ function chat(wrapped = false) {
   check(ok, 'Connect to a chat gives the checklist to a running chat that has none, and it is no longer called ended');
   const read = await N.tool('checklist_read', {});
   check(/Alpha/.test(read) && /A1/.test(read), 'and that chat reads it');
-  check(onDisk().find((c) => c.title === 'Golf').sessionId !== onDisk().find((c) => c.title === 'Alpha').sessionId, 'a chat that already has a checklist was not offered');
+  check(!!golf && (await panels()).find((p) => p.title.startsWith('Golf'))?.chat?.ended === false, 'a chat that already has a checklist was not offered, so Golf stays with its own chat');
 
   // The window reloads while chats keep running. They are known again within seconds, not only at their next call.
   const M = chat(); await M.init(); // M has no checklist and says nothing more
