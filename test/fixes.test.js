@@ -92,7 +92,8 @@ const fakeWindow = (id, port) => {
   check(!p.routes.waiting, 'panel stops showing "waiting"');
 
   // ---- 3. Slow window: the call may have gone through, so it is not repeated in another window.
-  const hang = net.createServer(() => {}); await new Promise((r) => hang.listen(0, '127.0.0.1', r));
+  // Takes every connection and never answers. A connector that is killed while it waits resets its connection (as it does on Windows): that is not an error here.
+  const hang = net.createServer((sock) => sock.on('error', () => {})); await new Promise((r) => hang.listen(0, '127.0.0.1', r));
   fakeWindow('slow', hang.address().port);
   const C = chat('C', { CHECKLIST_BRIDGE_WINDOW: 'slow' });
   await C.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-code', version: 't' } });
