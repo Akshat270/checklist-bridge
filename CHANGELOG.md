@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1
+- **New:** if a checklist's chat has ended, or a chat you resumed didn't get its checklist back, press **Connect to a chat…** (at the top of the checklist, in the **Claude checklists** list, or from the Command Palette) and pick the chat that should have it.
+- **Fixed:** after VS Code reloads, a chat that is still running is known again within seconds, so **Send now** works without waiting for the chat's next message.
+- **Fixed:** a chat's name and its checklist are also found when something sits between Claude Code and Checklist Bridge, as can happen on Windows.
+
 ## 0.9.0
 - **Each checklist names its chat.** Its tab, the top of the checklist and the **Claude checklists** list show the chat's title from the Claude panel, or the name you gave it with `/rename`. With several chats in one project, you can tell their checklists apart. If the chat has no title yet, it shows when the chat started.
 - **You see when a chat has ended.** When you close a chat, its checklist says so at the top, and the list shows *(chat ended)*. Claude won't see what you share there, so you know before you spend time on it.

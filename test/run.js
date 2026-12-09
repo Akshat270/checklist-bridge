@@ -16,10 +16,15 @@ if (!fs.existsSync(path.join(__dirname, '..', 'dist', 'extension.js'))) {
   process.exit(1);
 }
 
+// Suites start connectors the way Claude Code does, and a connector looks for Claude Code's record of its chat
+// (CLAUDE_CONFIG_DIR/sessions). Point every suite at an empty folder, so a Claude Code running these tests
+// (or one the user has open) is never mistaken for a chat under test, and the real ~/.claude is left alone.
+const configDir = process.env.CLAUDE_CONFIG_DIR || fs.mkdtempSync(path.join(require('os').tmpdir(), 'cb-claude-'));
+
 const results = [];
 for (const f of suites) {
   const t0 = Date.now();
-  const r = spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: 300_000, env: { ...process.env, CHECKLIST_BRIDGE_TEST: '1' } });
+  const r = spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: 300_000, env: { ...process.env, CHECKLIST_BRIDGE_TEST: '1', CLAUDE_CONFIG_DIR: configDir } });
   const out = (r.stdout || '') + (r.stderr || '');
   const pass = (out.match(/^PASS /gm) || []).length;
   const fail = (out.match(/^FAIL /gm) || []).length;
@@ -38,6 +43,7 @@ for (const f of suites) {
     if (r.error) console.log('    ' + r.error.message);
   }
 }
+if (!process.env.CLAUDE_CONFIG_DIR) fs.rmSync(configDir, { recursive: true, force: true });
 const bad = results.filter((r) => !r.ok && !r.skipped);
 const total = results.reduce((n, r) => n + r.pass, 0);
 console.log(`\n${bad.length ? `${bad.length} suite(s) failed` : 'All suites passed'}: ${total} checks across ${results.length} suites.`);

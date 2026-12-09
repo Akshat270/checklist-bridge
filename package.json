@@ -2,7 +2,7 @@
   "name": "checklist-bridge",
   "displayName": "Checklist Bridge for Claude Code",
   "description": "A checklist for every Claude Code chat. Claude adds the manual tasks and decisions that need you; you tick them off, add notes and screenshots, and share them back when ready.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "publisher": "Akshat270",
   "license": "MIT",
   "engines": {
@@ -106,6 +106,12 @@
         "category": "Checklist Bridge"
       },
       {
+        "command": "checklistBridge.reconnectChat",
+        "title": "Connect to a chat…",
+        "category": "Checklist Bridge",
+        "icon": "$(debug-disconnect)"
+      },
+      {
         "command": "checklistBridge.showAll",
         "title": "Show all checklists",
         "category": "Checklist Bridge",
@@ -178,13 +184,23 @@
       "view/item/context": [
         {
           "command": "checklistBridge.show",
-          "when": "view == checklistBridge.list && viewItem == checklist.hidden",
+          "when": "view == checklistBridge.list && viewItem =~ /^checklist\\.hidden/",
           "group": "inline@1"
         },
         {
           "command": "checklistBridge.hide",
-          "when": "view == checklistBridge.list && viewItem == checklist.shown",
+          "when": "view == checklistBridge.list && viewItem =~ /^checklist\\.shown/",
           "group": "inline@1"
+        },
+        {
+          "command": "checklistBridge.reconnectChat",
+          "when": "view == checklistBridge.list && viewItem =~ /\\.ended$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "checklistBridge.reconnectChat",
+          "when": "view == checklistBridge.list",
+          "group": "9_chat"
         },
         {
           "command": "checklistBridge.close",

@@ -9,7 +9,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { claudeDir } from './claudeSetup';
-import type { ChatRef } from './model';
+import { tidyText, type ChatRef } from './model';
 
 interface Running { pid: number; sessionId: string; cwd?: string; procStart?: string; startedAt?: number; name?: string; nameSource?: string }
 
@@ -55,7 +55,7 @@ export function chatLabel(chat: ChatRef | undefined, now = Date.now()): string |
 
 const TITLE_TYPES =['"type":"custom-title"', '"type":"agent-name"', '"type":"ai-title"'];
 const CHUNK = 1 << 20;
-const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : undefined);
+const str = (v: unknown) => tidyText(v);
 
 export class Chats {
   private scans = new Map<string, Scan>();

@@ -91,7 +91,7 @@ This installs the VS Code extension. Don't use VS Code? [Install the Claude Code
    ```
    code --install-extension Akshat270.checklist-bridge
    ```
-   <sub>No Marketplace access (for example in Cursor or VSCodium)? [Download the `.vsix`](https://github.com/Akshat270/checklist-bridge/raw/main/releases/checklist-bridge-0.9.0.vsix), then in the Extensions view click `…` → **Install from VSIX…** and pick the file.</sub>
+   <sub>No Marketplace access (for example in Cursor or VSCodium)? [Download the `.vsix`](https://github.com/Akshat270/checklist-bridge/raw/main/releases/checklist-bridge-0.9.1.vsix), then in the Extensions view click `…` → **Install from VSIX…** and pick the file.</sub>
 2. That's it: the extension connects itself to Claude Code the first time VS Code starts, and tells you when it's done. There's no command to type.
 3. Start a **new** Claude chat (Claude Code loads tools when a chat starts). Run `/mcp` to check that `checklist` is connected.
 
@@ -170,6 +170,10 @@ When Claude needs a decision that doesn't have to happen right now, like which p
 - Questions sit in their own **Decide** section at the top, with the options, short summaries, **Details** you can expand, and Claude's pick with its reason. Urgent questions turn red.
 - Pick an option (or several, if Claude allows it), or choose **Something else** and type your own answer. Add a note or screenshots if you like, then press **Share answer**.
 - Claude sees your answer the next time it reads the checklist. To hand it over straight away, press **Send now**.
+
+### Connecting a checklist to another chat
+
+A resumed chat gets its checklist back by itself. If it doesn't, or the checklist says its chat has ended, press **Connect to a chat…** at the top of the checklist, on its row in the **Claude checklists** list, or run *Checklist Bridge: Connect to a chat…*. Pick the running chat that should have it. If that chat only has an empty checklist, the empty one makes way.
 
 ### How "Send now" reaches Claude
 

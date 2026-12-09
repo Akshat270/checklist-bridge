@@ -71,6 +71,16 @@ export interface Question {
   retired?: { at: number; reason?: string };
 }
 
+/**
+ * A name or folder that came from outside (Claude Code's record of a chat), made safe to show and to log:
+ * its first line only, with control characters and invisible direction marks left out, and not too long.
+ */
+export function tidyText(s: unknown, max = 120): string | undefined {
+  if (typeof s !== 'string') return undefined;
+  const t = s.split(/[\r\n]/)[0].replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim();
+  return t ? t.slice(0, max) : undefined;
+}
+
 /** The Claude Code chat a checklist belongs to, as read from Claude Code's own files (chats.ts). */
 export interface ChatRef {
   /** The chat's Claude Code process (none for a chat in the Claude Code mod: its calls come with no process). */
@@ -714,6 +724,27 @@ export class ChecklistStore {
     if (!c || c.sessionId === sessionId) return;
     c.sessionId = sessionId;
     this.emit({ checklist: c, kind: 'updated' });
+  }
+
+  /**
+   * The user picked a running chat for this checklist (when it lost its own). That chat's other checklists give it
+   * up: an empty one is closed, one with something in it is set aside (it keeps its place in the list, unconnected).
+   */
+  connectTo(listId: string, sessionId: string, chat?: ChatRef) {
+    const c = this.lists.get(listId);
+    if (!c || this.lockedFor(c)) return;
+    for (const o of this.lists.values())
+      if (o !== c && o.sessionId === sessionId && !o.closed) {
+        if (!o.tasks.length && !o.questions.length) this.close(o.id);
+        else {
+          o.sessionId = `${sessionId}#left-${o.id.slice(0, 8)}`;
+          o.chat = undefined;
+          this.emit({ checklist: o, kind: 'updated' }, o.updatedAt);
+        }
+      }
+    c.sessionId = sessionId;
+    c.chat = chat;
+    this.emit({ checklist: c, kind: 'updated' }, c.updatedAt);
   }
 
   /** What we found out about the checklist's chat. Only changes are saved. */

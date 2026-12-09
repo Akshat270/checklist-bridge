@@ -313,6 +313,8 @@ svg { display: block; flex: none; }
   border-radius: var(--r-m); background: var(--raise); box-shadow: inset 0 0 0 1px var(--line-strong);
   color: var(--ink); font-size: 13px;
 }
+.ended { flex-wrap: wrap; }
+.ended .btn { margin-left: auto; }
 .ended svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--ink-3); }
 
 

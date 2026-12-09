@@ -18,6 +18,8 @@ export interface PanelHooks {
   locked?(c: Checklist | undefined): string | undefined;
   /** The chat the checklist belongs to: its name, if known, and whether it has ended. */
   chat?(c: Checklist): ChatView;
+  /** Pick another chat for a checklist whose own has ended. */
+  reconnect?(c: Checklist): Promise<void>;
 }
 export interface ChatView { name?: string; ended: boolean }
 
@@ -268,6 +270,11 @@ export class Panels {
       case 'unshareAnswer':
         s.unshareAnswer(id, m.qid);
         break;
+      case 'reconnect': {
+        const c = s.get(id);
+        if (c) await this.hooks.reconnect?.(c);
+        break;
+      }
       case 'sendNow': {
         const c = s.get(id);
         if (c) await this.hooks.sendNow(c);

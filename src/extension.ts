@@ -166,11 +166,16 @@ export async function activate(ctx: vscode.ExtensionContext) {
   // Named from Claude Code's own files, so several chats' checklists can be told apart, and marked
   // when the chat has ended, since nothing shared there reaches Claude any more.
   const chats = new Chats();
+  /**
+   * The process Claude Code's record of this chat is under: the connector's parent, or, when a shell or .cmd shim
+   * sits between them (as can happen on Windows), Claude Code itself, which the connector found by name.
+   */
+  const chatPid = (s: SessionInfo | undefined): number | undefined => [s?.ancestors[0], s?.claude].find((p) => p !== undefined && chats.running(p)) ?? s?.ancestors[0];
   /** Whether the checklist's chat process is running; undefined when that can't be told (the example, the Claude Code mod). */
   const processRunning = (c: Checklist): boolean | undefined => {
     // A chat in the Claude Code mod has no process to look at (also when it took over a checklist from an ended chat).
     if (c.sessionId.startsWith('demo-') || isSessionId(c.sessionId)) return undefined;
-    const pid = ws?.sessions.get(c.sessionId)?.ancestors[0] ?? c.chat?.pid ?? keyOf(c.sessionId)?.pid;
+    const pid = chatPid(ws?.sessions.get(c.sessionId)) ?? c.chat?.pid ?? keyOf(c.sessionId)?.pid;
     if (pid === undefined) return undefined;
     return chats.isRunning(c.chat?.pid === pid && c.chat.procStart ? { pid, procStart: c.chat.procStart } : { pid });
   };
@@ -183,7 +188,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   // A chat resumed, or restarted with VS Code, runs in a new process, so it calls with a new name. Give it back
   // the checklist its Claude Code session had, rather than starting another.
   const backToItsChat = (sessionId: string, s: SessionInfo) => {
-    const pid = s.ancestors[0];
+    const pid = chatPid(s);
     if (pid === undefined || isSessionId(sessionId)) return;
     const mine = store.forSession(sessionId);
     if (mine && !mine.closed) return;
@@ -194,12 +199,40 @@ export async function activate(ctx: vscode.ExtensionContext) {
     store.moveToSession(old.id, sessionId);
     refreshChat(old);
   };
+  /** Lets the user pick a running chat for a checklist whose own has ended (or was never found). */
+  const reconnectChat = async (c: Checklist) => {
+    ws?.prune();
+    // A chat that only has an empty checklist is still free: that one makes way.
+    const taken = new Set(store.all().filter((o) => o !== c && (o.tasks.length || o.questions.length)).map((o) => o.sessionId));
+    const running = [...(ws?.sessions.entries() ?? [])]
+      .filter(([id, s]) => ws!.isAlive(id) && !taken.has(id) && !isSessionId(id) && s.ancestors.length)
+      .sort((a, b) => b[1].lastSeen - a[1].lastSeen);
+    if (!running.length) {
+      vscode.window.showInformationMessage('No Claude chat without a checklist is connected to this window. Open the chat (or resume it), ask Claude to use a checklist, then try again.');
+      return;
+    }
+    const items = running.map(([id, s]) => {
+      const ref = chats.lookup(chatPid(s) ?? -1);
+      return {
+        label: chatLabel(ref) || (s.cwd ? s.cwd.split(/[\\/]/).filter(Boolean).pop()! : 'Claude chat'),
+        description: s.cwd,
+        detail: `Last active ${new Date(s.lastSeen || Date.now()).toLocaleTimeString()}${ref?.session ? `, chat ${ref.session.slice(0, 8)}` : ''}`,
+        id,
+        ref,
+      };
+    });
+    const pick = await vscode.window.showQuickPick(items, { placeHolder: `Which chat should "${c.title}" belong to?` });
+    if (!pick) return;
+    store.connectTo(c.id, pick.id, pick.ref);
+    refreshChat(c);
+    vscode.window.setStatusBarMessage('$(check) Checklist connected to the chat', 3000);
+  };
   const chatView = (c: Checklist) => ({ name: chatLabel(c.chat), ended: chatRunning(c) === false });
   /** Last shown: a change redraws the checklist. */
   const shownChat = new Map<string, string>();
   const refreshChat = (c: Checklist) => {
     if (c.sessionId.startsWith('demo-')) return;
-    const fromCall = ws?.sessions.get(c.sessionId)?.ancestors[0];
+    const fromCall = chatPid(ws?.sessions.get(c.sessionId));
     const key = keyOf(c.sessionId);
     let ref: ChatRef | undefined;
     // A chat in the Claude Code mod: named by its session, which is what it goes by.
@@ -236,6 +269,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
       routes,
       sendNow,
       chat: chatView,
+      reconnect: reconnectChat,
       locked: (c) => (store.lockedFor(c) ? 'Your checklists are in the Claude Code mod now, so this one is read-only here.' : undefined),
     },
     images
@@ -588,6 +622,19 @@ export async function activate(ctx: vscode.ExtensionContext) {
       );
       const c = pick && store.get(pick.id);
       if (c) panels.show(c, { focus: true });
+    }),
+    vscode.commands.registerCommand('checklistBridge.reconnectChat', async (arg?: string | Checklist) => {
+      const lists = store.all().filter((c) => !c.sessionId.startsWith('demo-'));
+      let c = typeof arg === 'string' ? store.get(arg) : arg && typeof arg === 'object' && 'id' in arg ? store.get(arg.id) : undefined;
+      if (!c) {
+        if (!lists.length) return vscode.window.showInformationMessage('No checklists in this window yet.');
+        const pick = await vscode.window.showQuickPick(
+          lists.map((l) => ({ label: l.title, description: chatView(l).ended ? '(chat ended)' : chatView(l).name, id: l.id })),
+          { placeHolder: 'Connect which checklist to a chat?' }
+        );
+        c = pick && store.get(pick.id);
+      }
+      if (c) await reconnectChat(c);
     }),
     vscode.commands.registerCommand('checklistBridge.connect', () =>
       // Connecting while the Claude Code mod is on would give Claude two checklists: switch back instead.

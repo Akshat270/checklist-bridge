@@ -2,7 +2,7 @@
 // waits here (checklist_wait), and long-polls here for pushed updates (channels).
 import * as http from 'http';
 import { timingSafeEqual } from 'crypto';
-import { ChecklistStore, ToolResult } from './model';
+import { ChecklistStore, ToolResult, tidyText } from './model';
 
 export interface SessionInfo {
   /** Process ids from the connector's parent upwards (Claude Code, its shell, terminal...). */
@@ -12,6 +12,10 @@ export interface SessionInfo {
   /** The connector is currently long-polling for pushes (channel delivery is live). */
   polling: boolean;
   lastCall: number;
+  /** The nearest process up the chain that is Claude Code itself, when something sits between it and the connector. */
+  claude?: number;
+  /** The folder the chat works in. */
+  cwd?: string;
   /** When the chat last called or polled. */
   lastSeen: number;
 }
@@ -173,12 +177,14 @@ export function createWindowServer(
       }
       const s = session(msg.sessionId);
       s.lastSeen = Date.now();
-      const key = () => JSON.stringify([s.ancestors, s.channel, s.polling]);
+      const key = () => JSON.stringify([s.ancestors, s.channel, s.polling, s.claude]);
       const before = key();
       if (msg.process && Array.isArray(msg.process.ancestors)) {
         s.ancestors = msg.process.ancestors.filter((n: unknown) => Number.isInteger(n)).slice(0, 16);
         s.channel = msg.process.channel === true;
+        s.claude = Number.isInteger(msg.process.claude) ? msg.process.claude : undefined;
       }
+      if (typeof msg.cwd === 'string') s.cwd = tidyText(msg.cwd, 1000);
       const send = (obj: object) => {
         if (res.writableEnded || res.destroyed) return;
         res.writeHead(200, { 'Content-Type': 'application/json' });

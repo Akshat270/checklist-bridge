@@ -1224,7 +1224,7 @@
         <div class="sub"><span class="chat" id="chat" hidden>${I.chat}<span id="chat-name"></span></span><span class="folder" id="folder">${I.folder}<span id="folder-name"></span></span><span id="task-count"></span></div>
       </header>
       <div class="waiting" id="waiting" hidden role="status"><span class="pulse"></span>Claude is waiting for you. Whatever you share reaches it right away.</div>
-      <div class="ended" id="ended" hidden role="status">${I.chat}<span id="ended-text"></span></div>
+      <div class="ended" id="ended" hidden role="status">${I.chat}<span id="ended-text"></span><button class="btn small" id="ended-fix" title="Give this checklist to a chat that is running now">Connect to a chat…</button></div>
       <div class="locked" id="locked" hidden role="status"><span id="locked-text"></span><button class="btn small" id="unlock">Switch back to VS Code</button></div>
       <div class="away-wrap" id="away"><div class="away-inner" id="away-inner"></div></div>
       <div class="progress" id="progress"><div class="bar" id="bar"></div><div class="progress-label" id="progress-label"></div></div>
@@ -1235,6 +1235,7 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 
   $('#away-btn').onclick = toggleAway;
+  $('#ended-fix').onclick = () => post({ type: 'reconnect' });
   $('#unlock').onclick = () => post({ type: 'unlock' });
   $('#hide').onclick = () => post({ type: 'hide' });
   // Before asking about closing, the window has this panel send what isn't saved yet (an answer typed a moment ago).

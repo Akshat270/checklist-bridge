@@ -33,7 +33,7 @@ export class ChecklistTree implements vscode.TreeDataProvider<Checklist> {
       decide ? 'question' : left ? 'circle-large-outline' : 'pass',
       left || decide ? undefined : new vscode.ThemeColor('testing.iconPassed')
     );
-    item.contextValue = shown ? 'checklist.shown' : 'checklist.hidden';
+    item.contextValue = (shown ? 'checklist.shown' : 'checklist.hidden') + (chat.ended ? '.ended' : '');
     item.tooltip = new vscode.MarkdownString(
       `**${c.title}**\n\n${c.tasks.length} tasks, ${c.tasks.length - left} shared with Claude` +
         (chat.name ? `\n\nChat: ${chat.name.replace(/[\\`*_[\]<>#]/g, '\\$&')}` : '') +

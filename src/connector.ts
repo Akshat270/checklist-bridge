@@ -20,7 +20,7 @@ const log = (s: string) => process.stderr.write(`[checklist] ${s}\n`);
 
 /* ------------------------------------------------------------ which process tree are we in? */
 
-interface ProcInfo { ancestors: number[]; channel: boolean }
+interface ProcInfo { ancestors: number[]; channel: boolean; /** The nearest process up the chain that is Claude Code itself. */ claude?: number }
 let procInfo: ProcInfo = { ancestors: [process.ppid], channel: false };
 
 function processTable(): Promise<Map<number, { ppid: number; cmd: string }>> {
@@ -57,20 +57,22 @@ async function detectProcess(): Promise<void> {
   const ancestors: number[] = [];
   let pid = process.ppid;
   let channel = false;
+  let claude: number | undefined;
   for (let i = 0; i < 16 && pid > 1 && !ancestors.includes(pid); i++) {
     ancestors.push(pid);
     const p = table.get(pid);
     if (!p) break;
+    if (claude === undefined && /(^|[\\/\s])claude(-code)?(\.exe|\.cmd|\.js)?(\s|$)|@anthropic-ai[\\/]claude-code/i.test(p.cmd)) claude = pid;
     // Claude Code started with this server opted in as a channel.
     if (/--(dangerously-load-development-)?channels\b/.test(p.cmd) && new RegExp(`server:${SERVER_NAME}\\b`).test(p.cmd)) channel = true;
     pid = p.ppid;
   }
-  procInfo = { ancestors, channel };
+  procInfo = { ancestors, channel, claude };
   log(`Process chain ${ancestors.join(' > ')}${channel ? ' (channels on)' : ''}`);
   if (channel) pollLoop();
   // Tell the window right away, so "Send now" knows how to reach this chat before the next tool call.
-  const w = windowFor(new Set());
-  if (w) post(w, '/call', { sessionId, cwd, client, tool: '__hello', process: procInfo }, 5000).catch(() => {});
+  greeted = '';
+  void greet();
 }
 
 /* ------------------------------------------------------------ talking to the VS Code window */
@@ -170,6 +172,26 @@ async function call(tool: string, args: any, signal?: AbortSignal): Promise<Tool
     ],
   };
 }
+
+/**
+ * Tell the window this chat is here (its processes, whether it takes pushes), and again whenever the window is a different one or has restarted
+ * (a reload forgets every chat), so the sidebar and "Send now" know this chat without waiting for its next call.
+ */
+let greeted = '';
+async function greet() {
+  const w = windowFor(new Set());
+  if (!w) return;
+  const key = `${w.windowId}:${w.pid}:${w.port}`;
+  if (key === greeted) return;
+  try {
+    await post(w, '/call', { sessionId, cwd, client, tool: '__hello', process: procInfo }, 5000);
+    greeted = key;
+    current = w; // so the next look for this window doesn't pick it (and log it) all over again
+  } catch {
+    /* try again next time */
+  }
+}
+setInterval(() => void greet(), 10_000).unref();
 
 /* ------------------------------------------------------------ channel: pushes from "Send now" */
 

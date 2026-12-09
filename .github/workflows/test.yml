@@ -37,3 +37,10 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - run: npm test
+
+      # Already part of `npm test`; named here so a failure on Windows is easy to find. Windows starts the
+      # connector through cmd.exe, so its parent is not always Claude Code. The chat's id is then read from
+      # Claude Code's own process, found by name in the process list (PowerShell there, `ps` elsewhere).
+      - name: Chat re-linking with a wrapper process (Windows)
+        if: runner.os == 'Windows'
+        run: node test/run.js chatlink
