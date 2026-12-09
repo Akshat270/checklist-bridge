@@ -10,7 +10,23 @@
     {
       "name": "checklist-bridge",
       "source": "./mod",
-      "description": "A checklist for every Claude Code chat: Claude adds the manual tasks and decisions that need you, you tick them off and send them back. No VS Code needed."
+      "description": "A checklist for every Claude Code chat: Claude adds the manual tasks and decisions that need you, you tick them off and send them back. No VS Code needed.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Akshat270"
+      },
+      "homepage": "https://github.com/Akshat270/checklist-bridge",
+      "repository": "https://github.com/Akshat270/checklist-bridge",
+      "license": "MIT",
+      "category": "productivity",
+      "keywords": [
+        "checklist",
+        "tasks",
+        "todo",
+        "questions",
+        "human-in-the-loop",
+        "pane"
+      ]
     }
   ]
 }

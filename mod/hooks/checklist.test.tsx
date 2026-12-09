@@ -467,7 +467,7 @@ test('settled checklist files are not read again, and a backup only when its fil
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
   disk.mtimes[old] = Date.now() - 60_000
   await $.tool.call({ tool: `${T}checklist_add_tasks`, title: 'New', tasks: [{ text: 'Two' }] } as any)
-  const reads = disk.reads[old]
+  const reads = disk.reads[old]!
   await $.tool.call({ tool: `${T}checklist_read` } as any)
   await $.tool.call({ tool: `${T}checklist_read` } as any)
   expect(disk.reads[old]).toBe(reads)
