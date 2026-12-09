@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.1
 - **New:** if a checklist's chat has ended, or a chat you resumed didn't get its checklist back, press **Connect to a chat…** (at the top of the checklist, in the **Claude checklists** list, or from the Command Palette) and pick the chat that should have it.
 - **Fixed:** after VS Code reloads, a chat that is still running is known again within seconds, so **Send now** works without waiting for the chat's next message.
 - **Fixed:** a chat's name and its checklist are also found when something sits between Claude Code and Checklist Bridge, as can happen on Windows.

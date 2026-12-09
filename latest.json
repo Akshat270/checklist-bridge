@@ -1,6 +1,6 @@
 {
-  "version": "0.9.0",
-  "vsix": "releases/checklist-bridge-0.9.0.vsix",
-  "sha256": "4239c98c4e3102bf39825c48701e7af42b25abf587647105d6dedc85c48a5965",
-  "notes": "Each checklist names its chat and shows when the chat has ended. Finished checklists put themselves away after a week."
+  "version": "0.9.1",
+  "vsix": "releases/checklist-bridge-0.9.1.vsix",
+  "sha256": "5b00770340399e4be499628282ee25484ca24bf3d0dc322e880fe9afe3db8143",
+  "notes": "Connect a checklist to a running chat by hand, Send now recovers after a reload, and chats are found when something sits between Claude Code and Checklist Bridge."
 }
