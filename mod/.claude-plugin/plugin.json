@@ -6,6 +6,7 @@
     "name": "Akshat270"
   },
   "homepage": "https://github.com/Akshat270/checklist-bridge",
+  "repository": "https://github.com/Akshat270/checklist-bridge",
   "license": "MIT",
   "types": "./types/index.d.ts",
   "userConfig": {
@@ -19,5 +20,18 @@
         "light"
       ]
     }
+  },
+  "keywords": [
+    "checklist",
+    "tasks",
+    "todo",
+    "questions",
+    "human-in-the-loop",
+    "pane"
+  ],
+  "network": {
+    "hosts": [
+      "127.0.0.1"
+    ]
   }
 }

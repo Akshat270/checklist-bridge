@@ -77,7 +77,7 @@ export interface Question {
  */
 export function tidyText(s: unknown, max = 120): string | undefined {
   if (typeof s !== 'string') return undefined;
-  const t = s.split(/[\r\n]/)[0].replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim();
+  const t = (s.split(/[\r\n]/)[0] ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim();
   return t ? t.slice(0, max) : undefined;
 }
 
@@ -975,10 +975,10 @@ export class ChecklistStore {
       else found.push(t);
     }
     if (found.length < 2) return void notes.push('step_order: list at least two tasks of the same group that the user has not shared yet.');
-    const group = found[0].group;
+    const group = found[0]?.group;
     if (!group || found.some((t) => t.group !== group)) return void notes.push('step_order: all the tasks must be in the same group, so the order was not changed.');
     const slots = c.tasks.map((t, i) => (found.includes(t) ? i : -1)).filter((i) => i >= 0);
-    slots.forEach((slot, k) => (c.tasks[slot] = found[k]));
+    slots.forEach((slot, k) => (c.tasks[slot] = found[k]!));
     const whole = c.tasks.filter((t) => t.group === group);
     notes.push(`"${group}" is now in this order: ${whole.map((t) => t.id).join(', ')}.` + (whole.length > found.length ? ' Tasks you left out, and tasks the user has already shared, kept their places.' : ''));
     if (!isSequence(c, group)) notes.push(`"${group}" is not an ordered group, so the order only matters once you list it in ordered_groups.`);
