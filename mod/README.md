@@ -73,7 +73,7 @@ Windows:
 powershell.exe -NoProfile -NonInteractive -STA -Command "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $i = [System.Windows.Forms.Clipboard]::GetImage(); if ($i) { $i.Save($env:CB_SHOT, [System.Drawing.Imaging.ImageFormat]::Png); 'ok' } else { 'none' }"
 ```
 
-macOS (`osascript` reads the clipboard as a PNG and writes it to `CB_SHOT`; the script is in `hooks/register.tsx`).
+macOS (`osascript` reads the clipboard as a PNG and writes it to `CB_SHOT`; the script is in `hooks/clipboard.ts`).
 
 Linux:
 
