@@ -11,7 +11,7 @@
 // or delete files, so a save writes `<id>.json.bak` and then `<id>.json`; if the second write is cut short,
 // loading falls back to the backup.
 import { absolutePath, ancestors, join, listIds, parseList, sharedDir, type Use } from './lib/handover'
-import { ChecklistStore, imageMime, type Checklist } from './lib/model'
+import { ChecklistStore, type Checklist } from './lib/model'
 
 export type Paths = { own?: string; userProfile?: string; home?: string }
 
@@ -101,7 +101,7 @@ export class App {
 
   /** Uses the shared folder for `folder` (one of candidates()). Only while this chat knows no checklist yet. */
   useProject(folder: string): boolean {
-    if (folder === this.project || this.store.all().length || this.unsaved) return false
+    if (folder === this.project || this.store.all().length || this.unsaved()) return false
     this.project = folder
     this.dir = sharedDir(this.root, folder)
     this.known.clear()
@@ -110,7 +110,7 @@ export class App {
   }
 
   /** On unless the user switched to the VS Code extension. */
-  get isOn() {
+  isOn() {
     return this.use !== 'extension'
   }
 
@@ -141,7 +141,7 @@ export class App {
   sync(present: string[], files: Loaded[]): boolean {
     // Switched to VS Code: it has taken the checklists, so a change that failed to save here is dropped,
     // never written later over what the user does there.
-    if (!this.isOn) this.dirty.clear()
+    if (!this.isOn()) this.dirty.clear()
     let changed = false
     const onDisk = new Set(present)
     for (const f of files) {
@@ -179,19 +179,6 @@ export class App {
       .all()
       .filter(c => c.sessionId !== sid && !c.closed)
       .sort((a, b) => b.updatedAt - a.updatedAt)
-  }
-
-  /**
-   * Whether `file` is a screenshot the user shared on this chat's checklist. Claude may open exactly those
-   * files without asking (they are usually outside the project, so Claude Code would ask each time).
-   */
-  isSharedShot(sid: string, file: string): boolean {
-    const c = this.current(sid)
-    if (!c || !file) return false
-    // Only image files, whatever a checklist file says: it is plain JSON that something else could have edited.
-    if (!imageMime(file)) return false
-    const imgs = [...c.tasks.map(t => t.shared?.images ?? []), ...c.questions.map(q => q.answer?.images ?? [])].flat()
-    return imgs.some(i => i.path === file)
   }
 
   /**
@@ -338,7 +325,7 @@ export class App {
 
   /** The saves to make: every changed checklist. Each stays changed until saved() says it was written. */
   pending(): Pending[] {
-    if (!this.isOn) return [] // VS Code has the checklists now
+    if (!this.isOn()) return [] // VS Code has the checklists now
     const out: Pending[] = []
     for (const id of this.dirty) {
       const c = this.store.get(id)
@@ -361,17 +348,17 @@ export class App {
   }
 
   /** Whether some change is still not saved (a write failed). */
-  get unsaved() {
+  unsaved() {
     return this.dirty.size > 0
   }
 
   /** The line under the prompt while something waits on the user or for Send now. */
   status(sid: string): string | undefined {
-    const c = this.isOn ? this.current(sid) : undefined
+    const c = this.isOn() ? this.current(sid) : undefined
     if (!c) return undefined
     const left = c.tasks.filter(t => !t.shared).length + c.questions.filter(q => !q.answer && !q.retired).length
     const fresh = this.store.updateSummary(c, 'line').ids.length
-    const parts = [left && `${left} on your checklist`, fresh && `${fresh} shared, not sent`, this.unsaved && 'not saved yet'].filter(Boolean)
+    const parts = [left && `${left} on your checklist`, fresh && `${fresh} shared, not sent`, this.unsaved() && 'not saved yet'].filter(Boolean)
     return parts.length ? `${parts.join(', ')} (/checklist)` : undefined
   }
 

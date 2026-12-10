@@ -128,7 +128,7 @@ export const register: Register = (on, options) => {
         a.use = parseMode(await $.fs.read(modeFile(a.root)).catch(() => undefined))
         if (a.use === was) return false
         lookedUp = 0 // VS Code may have just handed checklists over
-        if (a.isOn) {
+        if (a.isOn()) {
           inVSCode = false
           // Switched to the mod from VS Code while this chat was open: Claude gets its checklist tools now.
           if (!toolsRegistered) await registerTools()
@@ -156,9 +156,9 @@ export const register: Register = (on, options) => {
           }
         }
         const entries = (await $.fs.exists(a.dir)) ? (await $.fs.list(a.dir)).filter(f => f.kind === 'file') : []
-        const { present, read } = a.plan(entries)
+        const { present, read: toRead } = a.plan(entries)
         const files: Loaded[] = []
-        for (const f of read) {
+        for (const f of toRead) {
           const main = await $.fs.read(f.main).catch(() => undefined)
           const bak = parseList(main) ? undefined : await $.fs.read(f.bak).catch(() => undefined)
           files.push({ id: f.id, mtime: f.mtime, at: f.at, main, bak })
@@ -197,7 +197,7 @@ export const register: Register = (on, options) => {
       argumentHint: '[away 2h | back | list | use-extension]',
     })
     // While the user has switched to the VS Code extension, a new chat gets the extension's tools instead.
-    if (a.isOn) await registerTools()
+    if (a.isOn()) await registerTools()
 
     // How this chat finds its VS Code window, as the connector does (registry.ts): the window whose terminal it
     // was started in, the one Claude Code's VS Code integration is connected to, then by folder (rankWindows).
@@ -277,7 +277,7 @@ export const register: Register = (on, options) => {
     let quietUntil = 0
     timers.push(
       $.clock.every(1_000, async () => {
-        if (polling || a.isOn || !toolsRegistered || !inVSCode || Date.now() < quietUntil) return
+        if (polling || a.isOn() || !toolsRegistered || !inVSCode || Date.now() < quietUntil) return
         polling = true
         try {
           const r = await vscode!.post('/poll', { sessionId: await $.session.id(), process: { ancestors: [], channel: true } }, true)
@@ -295,13 +295,13 @@ export const register: Register = (on, options) => {
     timers.push($.clock.every(3_000, async () => {
       const sid = await $.session.id()
       const changed = await disk!.load()
-      const c = a.isOn ? a.current(sid) : undefined
+      const c = a.isOn() ? a.current(sid) : undefined
       if (c?.awayUntil && c.awayUntil <= Date.now() && a.store.endAway(c.id)) {
         a.touch(c)
         await disk!.save()
       }
-      if (changed || c?.awayUntil || a.unsaved) {
-        if (a.unsaved) await disk!.save() // a write that failed earlier
+      if (changed || c?.awayUntil || a.unsaved()) {
+        if (a.unsaved()) await disk!.save() // a write that failed earlier
         await update($, rev, n => n + 1)
       }
     }))
@@ -322,7 +322,7 @@ export const register: Register = (on, options) => {
     if (await disk.mode()) await update($, rev, n => n + 1)
     // Switched to VS Code: a chat with the mod's tools keeps them (they reach VS Code); a new one has none.
     if (!toolsRegistered) return r
-    const text = MOD_INSTRUCTIONS + (app.isOn ? '' : IN_VS_CODE)
+    const text = MOD_INSTRUCTIONS + (app.isOn() ? '' : IN_VS_CODE)
     return { sections: [...r.sections, { id: 'checklist-bridge:instructions', text, scope: 'session' as const }] }
   })
 
@@ -337,7 +337,7 @@ export const register: Register = (on, options) => {
     await disk.load()
     const { tool, tool_use_id: _, ...args } = e as { tool: string; tool_use_id: string } & Record<string, unknown>
     const sid = await $.session.id()
-    if (!a.isOn) {
+    if (!a.isOn()) {
       // Switched to VS Code: the checklist is there now, so the call goes to its window.
       const name = tool.slice(PREFIX.length)
       const body = { sessionId: sid, cwd: a.folder, client: 'claude', tool: name, args, process: { ancestors: [], channel: true } }
@@ -369,14 +369,6 @@ export const register: Register = (on, options) => {
     return { result: content, ...(res.isError ? { isError: true } : {}) }
   }).catch(($, e, next) => (next.called ? next(e) : { deny: 'Checklist Bridge could not handle this call.' }))
 
-  // Claude opens the screenshots the user shared without a permission question each time: exactly those
-  // files, nothing else in their folder. Anything else goes on to Claude Code's own decision.
-  on('tool.check', { tool: 'Read' }, async ($, e, next) => {
-    const file = (e.input as { file_path?: unknown } | undefined)?.file_path
-    if (typeof file === 'string' && app?.isOn && app.isSharedShot(await $.session.id(), file)) return { decision: 'allow' as const }
-    return next(e)
-  })
-
   on('command.run', { command: 'checklist' }, async ($, e) => {
     const a = app!
     await disk!.load()
@@ -394,7 +386,7 @@ export const register: Register = (on, options) => {
       out =
         'Checklist Bridge now runs here in Claude Code. If VS Code is open, it moves its checklists here in a few seconds: ' +
         'press "Continue here" on the one you want in the checklist pane.'
-    } else if (!a.isOn) {
+    } else if (!a.isOn()) {
       out = OFF_FOR_USER
     } else if (sub === 'use-extension') {
       a.keepTyped() // a note typed and not saved yet goes over too
@@ -481,7 +473,7 @@ export const register: Register = (on, options) => {
     const tree = drawPane(els, a, sid, view, {
       edit: async (listId, change) => {
         await d.load()
-        if (!a.isOn) {
+        if (!a.isOn()) {
           await update($, rev, n => n + 1)
           return void $.ui.toast(OFF_FOR_USER)
         }
@@ -507,16 +499,16 @@ export const register: Register = (on, options) => {
       focus: key => void $.ui.focus({ requestId: PANE, key }).catch(() => undefined),
       send: async c => {
         await d.load()
-        const fresh = a.isOn ? a.store.get(c.id) : undefined
+        const fresh = a.isOn() ? a.store.get(c.id) : undefined
         const text = fresh && a.sendNow(fresh)
-        if (!text) return void $.ui.toast(a.isOn ? 'Nothing new to send. Share a task or answer a question first.' : OFF_FOR_USER)
+        if (!text) return void $.ui.toast(a.isOn() ? 'Nothing new to send. Share a task or answer a question first.' : OFF_FOR_USER)
         await done()
         void $.prompt.submit({ text })
         void $.ui.toast('Sent to Claude.')
       },
       paste: async (c, itemId) => {
         await d.load()
-        const before = a.isOn ? a.refusal(c.id, sid, itemId) : OFF_FOR_USER
+        const before = a.isOn() ? a.refusal(c.id, sid, itemId) : OFF_FOR_USER
         if (before) return void $.ui.toast(before)
         // The system's own tool writes the PNG (a mod can't write binary files). Its folder must exist first.
         const dir = imagesDir(a.root)
@@ -527,7 +519,7 @@ export const register: Register = (on, options) => {
         if (result !== 'ok') return void $.ui.toast(noImage(p, result))
         // Changed meanwhile? Then the image stays unused, and VS Code's tidying deletes it after 30 days.
         await d.load()
-        const after = a.isOn ? a.refusal(c.id, sid, itemId) : OFF_FOR_USER
+        const after = a.isOn() ? a.refusal(c.id, sid, itemId) : OFF_FOR_USER
         if (after) return void $.ui.toast(after)
         if (!a.store.addImagePath(c.id, itemId, file)) return void $.ui.toast('That is not a .png, .jpg, .gif or .webp file.')
         a.touch(a.store.get(c.id))
@@ -539,7 +531,7 @@ export const register: Register = (on, options) => {
       },
       continueHere: async listId => {
         await d.load()
-        if (!a.isOn) return void $.ui.toast(OFF_FOR_USER)
+        if (!a.isOn()) return void $.ui.toast(OFF_FOR_USER)
         const refused = a.takeOver(listId, sid)
         if (refused) {
           await update($, rev, n => n + 1)

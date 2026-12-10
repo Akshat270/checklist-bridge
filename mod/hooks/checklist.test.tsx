@@ -288,8 +288,9 @@ test('Paste screenshot saves the image on the clipboard to the task', async ($, 
   await ui.unmount()
   expect(textOf(await $.tool.call({ tool: `${T}checklist_read` } as any))).toContain(`${shot} (open it with your Read tool)`)
 
-  // Claude may open that screenshot without asking, but nothing else (Claude Code's own verdict here is "ask").
-  expect((await $.tool.check({ tool: 'Read', input: { file_path: shot } })).decision).toBe('allow')
+  // The mod doesn't answer permission questions (the directory refuses a hook that answers "allow"): opening the
+  // screenshot is left to Claude Code's own rules. The test's own verdict for every Read is "ask".
+  expect((await $.tool.check({ tool: 'Read', input: { file_path: shot } })).decision).toBe('ask')
   expect((await $.tool.check({ tool: 'Read', input: { file_path: `${ROOT}/mod/images/other.png` } })).decision).toBe('ask')
   expect((await $.tool.check({ tool: 'Read', input: { file_path: '/etc/passwd' } })).decision).toBe('ask')
 })
@@ -443,7 +444,7 @@ test('a typed screenshot path is stored as a full path', async ($, on) => {
   expect(r).toContain(`${CWD}/shots/b.png (open it with your Read tool)`)
 })
 
-test('only image files are opened without asking, even if a checklist file names another', async ($, on) => {
+test('a screenshot path in a checklist file never gets an answer to a permission question', async ($, on) => {
   const { files } = world(on)
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: `${T}checklist_add_tasks`, tasks: [{ text: 'One' }] } as any)
@@ -452,7 +453,7 @@ test('only image files are opened without asking, even if a checklist file names
   elsewhere(files, c => (c.tasks[0].shared = { at: Date.now(), done: true, note: '', images: [img('/home/u/.ssh/id_rsa'), img('/home/u/shot.PNG')] }))
   expect(textOf(await $.tool.call({ tool: `${T}checklist_read` } as any))).toContain('/home/u/.ssh/id_rsa')
   expect((await $.tool.check({ tool: 'Read', input: { file_path: '/home/u/.ssh/id_rsa' } })).decision).toBe('ask')
-  expect((await $.tool.check({ tool: 'Read', input: { file_path: '/home/u/shot.PNG' } })).decision).toBe('allow')
+  expect((await $.tool.check({ tool: 'Read', input: { file_path: '/home/u/shot.PNG' } })).decision).toBe('ask')
 })
 
 test('settled checklist files are not read again, and a backup only when its file is damaged', async ($, on) => {

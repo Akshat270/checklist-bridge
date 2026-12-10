@@ -246,7 +246,7 @@ export function drawPane(els: Elements[keyof Elements], app: App, sid: string, v
 
   /* ------------------------------------------------------------------ nothing to show */
 
-  if (!app.isOn)
+  if (!app.isOn())
     return (
       <Box flexDirection="column" paddingX={1}>
         <Text bold color={P.title}>
