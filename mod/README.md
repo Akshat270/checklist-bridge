@@ -49,7 +49,7 @@ Everything stays on your computer. The plugin sends nothing over the internet an
 - `mod/<folder>/<id>.json` and `<id>.json.bak`: each checklist (tasks, questions, notes and answers), and a backup of it.
 - `mod/<folder>/folder.txt`: the project folder that checklist folder belongs to.
 - `mod/images/*.png`: screenshots you paste. (An image file you type a path for stays where it is. The checklist only keeps its path.)
-- `mode.json`: whether the mod or the VS Code extension is on, and when that was set.
+- `mode.json`: whether the mod or the VS Code extension is on, and when that was set. The VS Code extension reads this file and follows it: it decides which of the two holds your checklists. It is the only file another program acts on. The plugin always writes it in the same place, directly inside the Checklist Bridge folder.
 
 The plugin deletes only one thing: the empty file that a failed screenshot paste leaves on Linux. Otherwise files stay until you delete the folder. If you also use the VS Code extension, it may tidy up screenshots that no checklist uses. It never writes to Claude Code's settings, hooks, `CLAUDE.md`, a build or start-up file, or any file another program runs.
 
@@ -60,9 +60,16 @@ The plugin deletes only one thing: the empty file that a failed screenshot paste
 - The environment variables `HOME`, `USERPROFILE`, `OS`, `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_SSE_PORT`, `CHECKLIST_BRIDGE_HOME` and `CHECKLIST_BRIDGE_WINDOW`.
 - The clipboard, only when you press **Paste screenshot**.
 
-**What it runs.** Two fixed things, and nothing that comes from a file or from the network:
-- `uname -s` at the start of a chat on macOS and Linux, to know which clipboard tool to use.
-- When you press **Paste screenshot**, one clipboard command that saves the image on your clipboard to a file. The file's path is passed in the `CB_SHOT` environment variable.
+**What it runs.** The programs below, with fixed commands, and nothing that comes from a file or from the network. The plugin fetches nothing from the internet, so no command it runs can come from a server.
+
+| Program | Why | When |
+| --- | --- | --- |
+| `uname -s` | To know whether this is macOS or Linux, and so which clipboard tool to use. | At the start of a chat, on macOS and Linux. |
+| `powershell.exe` | To save the image on your clipboard to a file. | When you press **Paste screenshot** on Windows. |
+| `osascript` | The same. | When you press **Paste screenshot** on macOS. |
+| `sh`, which runs `wl-paste` or `xclip` | The same. | When you press **Paste screenshot** on Linux. |
+
+The commands are built in `hooks/clipboard.ts` and shown in full below. The file to write is passed in the `CB_SHOT` environment variable, never inside the command. The plugin starts no other program, and it calls no shell tool or agent.
 
 <details>
 <summary>The exact clipboard commands</summary>
@@ -83,13 +90,13 @@ sh -c 'f="$CB_SHOT"; mkdir -p "$(dirname "$f")"; command -v wl-paste >/dev/null 
 
 </details>
 
-**What it connects to.** Only `127.0.0.1`, at the port of the Checklist Bridge VS Code window on your computer, and only after you switched the checklist to the VS Code extension (`/checklist use-extension`). It sends:
+**What it connects to.** One host: `127.0.0.1` (this computer). It is the only network address in the plugin. The call is `$.http.fetch`, to `http://127.0.0.1:<port>`, at the port of the Checklist Bridge VS Code window on your computer, and only after you switched the checklist to the VS Code extension (`/checklist use-extension`). It sends:
 - Claude's checklist tool calls: the tool's name and its arguments (the task or question text Claude wrote), the chat's id and its folder.
 - A request for the messages you sent with **Send now** in VS Code.
 
 Each request carries a random token that the extension created on your computer. The plugin doesn't fetch anything from the internet, and it never runs a command it got back from the window.
 
-**What it puts in prompts.** When you press **Send now**, or the VS Code window sends one, it submits a message to the chat. When the checklist is in the mod, the message is a summary of what you shared: which tasks are done or not, your notes, your answers, and the path of each screenshot. When the checklist is in VS Code, the plugin submits the message the extension sends for **Send now**, and doesn't change it.
+**What it puts in prompts.** When you press **Send now**, or the VS Code window sends one, it submits a message to the chat. When the checklist is in the mod, the message is a summary of what you shared: which tasks are done or not, your notes, your answers, and the path of each screenshot. When the checklist is in VS Code, the plugin submits the message the extension sends for **Send now**, and doesn't change it. That message comes from the VS Code window on your own computer. Those are the only two places the plugin submits a prompt. It never puts the contents of your files, the conversation or any credential into a prompt.
 
 **What it changes in Claude's instructions.** While the mod is on, it adds a short section to Claude's instructions that explains the checklist tools and how to use them. When your checklist is in VS Code, it adds one more paragraph saying so. It changes nothing else.
 
