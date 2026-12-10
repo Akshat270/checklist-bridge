@@ -37,6 +37,8 @@ A screenshot you paste is saved as an image file, and Claude opens it with its o
 "Read(~/.checklist-bridge/**)"
 ```
 
+If you set `CHECKLIST_BRIDGE_HOME`, or the rule doesn't stop the question on your system (for example on Windows), write the full path of your Checklist Bridge folder instead of `~/.checklist-bridge`.
+
 The plugin never changes your permission settings or answers a permission question itself.
 
 ## What it does on your computer
@@ -49,7 +51,7 @@ Everything stays on your computer. The plugin sends nothing over the internet an
 - `mod/images/*.png`: screenshots you paste. (An image file you type a path for stays where it is. The checklist only keeps its path.)
 - `mode.json`: whether the mod or the VS Code extension is on, and when that was set.
 
-Nothing is deleted by the plugin. Files stay until you delete the folder. It never writes to Claude Code's settings, hooks, `CLAUDE.md`, a build or start-up file, or any file another program runs.
+The plugin deletes only one thing: the empty file that a failed screenshot paste leaves on Linux. Otherwise files stay until you delete the folder. If you also use the VS Code extension, it may tidy up screenshots that no checklist uses. It never writes to Claude Code's settings, hooks, `CLAUDE.md`, a build or start-up file, or any file another program runs.
 
 **What it reads.**
 - Its own files in `~/.checklist-bridge/`, and the files the VS Code extension writes there if you use it.
@@ -87,14 +89,14 @@ sh -c 'f="$CB_SHOT"; mkdir -p "$(dirname "$f")"; command -v wl-paste >/dev/null 
 
 Each request carries a random token that the extension created on your computer. The plugin doesn't fetch anything from the internet, and it never runs a command it got back from the window.
 
-**What it puts in prompts.** When you press **Send now**, or the VS Code window sends one, it submits a message to the chat. The message is a summary of what you shared: which tasks are done or not, your notes, your answers, and the path of each screenshot. Nothing else.
+**What it puts in prompts.** When you press **Send now**, or the VS Code window sends one, it submits a message to the chat. When the checklist is in the mod, the message is a summary of what you shared: which tasks are done or not, your notes, your answers, and the path of each screenshot. When the checklist is in VS Code, the plugin submits the message the extension sends for **Send now**, and doesn't change it.
 
 **What it changes in Claude's instructions.** While the mod is on, it adds a short section to Claude's instructions that explains the checklist tools and how to use them. When your checklist is in VS Code, it adds one more paragraph saying so. It changes nothing else.
 
 **Hooks it uses.**
 - `session.start` and `session.end`: set up and stop its timers, and load the checklists.
 - `prompt.compose`: adds the instructions above.
-- `tool.call`: answers calls to its own four tools, `checklist_add_tasks`, `checklist_ask`, `checklist_read` and `checklist_edit`. When your checklist is in VS Code it passes those four calls to the window. It leaves every other tool call alone.
+- `tool.call`: answers calls to its own four tools, `checklist_add_tasks`, `checklist_ask`, `checklist_read` and `checklist_edit`. When your checklist is in VS Code it passes those four calls to the window. It also refuses calls to the VS Code extension's own tools (`mcp__checklist__...`) while the mod is on, and tells Claude to use the mod's tools instead. It leaves every other tool call alone.
 - `command.run`: handles `/checklist` and nothing else.
 - `ui.render`: draws the checklist pane.
 

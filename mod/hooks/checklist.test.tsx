@@ -185,7 +185,7 @@ test('answering a question', async ($, on) => {
   expect(textOf(await $.tool.call({ tool: `${T}checklist_read` } as any))).toMatch(/ANSWER: SQLite/)
 })
 
-test('the phone app shows the list without text fields', async ($, on) => {
+test('the phone app shows the list, with text fields where its Claude Code version has them', async ($, on) => {
   world(on)
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: `${T}checklist_add_tasks`, tasks: [{ text: 'Check the page' }] } as any)
@@ -193,7 +193,8 @@ test('the phone app shows the list without text fields', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /Check the page/ })).toBeDefined()
   expect(await ui.find({ key: 't1-share-done' })).toBeDefined()
   expect(await ui.find({ key: 't1-paste' })).toBeDefined()
-  expect(await ui.find({ key: 't1-note' })).toBeUndefined()
+  // Claude Code 2.1.340 gives the phone app text fields. An older one gave it none, and the pane then leaves them out.
+  expect(await ui.find({ key: 't1-note' })).toBeDefined()
   await ui.unmount()
 })
 

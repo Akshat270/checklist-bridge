@@ -148,7 +148,7 @@ Answer `y` to add the marketplace, pick a scope, then start a new chat. From a s
 - **Send now** hands what you shared to Claude as a message. If Claude is busy, it gets the message as soon as it finishes.
 - **Going away?** Press **☾ Away** at the top of the checklist and pick 30 min, 1 h, 2 h or 4 h, or type `/checklist away 18:30` (also `45m`, `6:30pm`). Claude stops waiting for you: it does what it safely can and leaves the rest on the checklist. The checklist counts down the time left; press **+30 min** if you're running late, or **I'm back** to end it early. It also ends by itself.
 - `/checklist list` shows earlier checklists in this folder, and `/checklist continue 2` makes one of them this chat's checklist.
-- On the phone app you can tick and share, but not type notes.
+- On the phone app you can tick and share. Whether you can type notes there depends on your Claude Code version.
 
 Mods are new in Claude Code, so you need a recent version.
 
