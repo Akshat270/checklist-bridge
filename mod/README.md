@@ -73,7 +73,7 @@ Windows:
 powershell.exe -NoProfile -NonInteractive -STA -Command "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $i = [System.Windows.Forms.Clipboard]::GetImage(); if ($i) { $i.Save($env:CB_SHOT, [System.Drawing.Imaging.ImageFormat]::Png); 'ok' } else { 'none' }"
 ```
 
-macOS (`osascript` reads the clipboard as a PNG and writes it to `CB_SHOT`; the script is in `hooks/clipboard.ts`).
+macOS (`osascript` reads the clipboard as a PNG and writes it to `CB_SHOT`; the script is in `hooks/register.tsx`).
 
 Linux:
 
@@ -100,7 +100,7 @@ Each request carries a random token that the extension created on your computer.
 - `command.run`: handles `/checklist` and nothing else.
 - `ui.render`: draws the checklist pane.
 
-It makes random ids for checklists and tasks with the built-in `crypto.randomUUID`, and falls back to `Math.random` where that isn't available. That is the only reason it looks up `crypto` by name.
+It makes random ids for checklists and tasks with the built-in `crypto.randomUUID`, and falls back to `Math.random` where that isn't available. That is the only use of `crypto`.
 
 **What Claude sees.** Only what you share: a task you press **Done, share with Claude** on, or an answer you give. Drafts, unshared notes and unshared screenshots are not visible to Claude.
 

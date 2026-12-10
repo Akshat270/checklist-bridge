@@ -13,7 +13,7 @@ import type { Register, Timer } from 'claude-code'
 
 import { App, extensionConnected, homeFrom, rootFrom, type Loaded } from './app'
 import { parseAway } from './away'
-import { noImage, pasteResult, pasteCommand, platformFrom, type Platform } from './clipboard'
+import { noImage, pasteResult, platformFrom, type Platform } from './clipboard'
 import { FOLDER_NOTE, HANDED_NOTE, imagesDir, join, listIds, modeFile, modeText, parseList, parseMode, parseWindow, rankWindows, tooWide, type WindowInfo } from './lib/handover'
 import { MOD_INSTRUCTIONS, MOD_TOOLS, withoutWait, type ToolResult } from './lib/model'
 import { drawPane } from './pane'
@@ -156,7 +156,7 @@ export const register: Register = (on, options) => {
           }
         }
         const entries = (await $.fs.exists(a.dir)) ? (await $.fs.list(a.dir)).filter(f => f.kind === 'file') : []
-        const { present, read: toRead } = a.plan(entries)
+        const { present, toRead } = a.plan(entries)
         const files: Loaded[] = []
         for (const f of toRead) {
           const main = await $.fs.read(f.main).catch(() => undefined)
@@ -221,16 +221,15 @@ export const register: Register = (on, options) => {
     const ask = (w: WindowInfo, route: string, body: object, ms: number) =>
       new Promise<{ status: number; text: string } | 'none' | 'late'>(resolve => {
         const stop = $.clock.after(ms, () => resolve('late'))
-        $.http
-          .fetch(`http://127.0.0.1:${w.port}${route}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${w.token}` },
-            body: JSON.stringify(body),
-          })
-          .then(
-            r => (stop.cancel(), resolve(r)),
-            () => (stop.cancel(), resolve('none')),
-          )
+        // Only ever this computer: 127.0.0.1, the port of the VS Code window that wrote its file in `windows/`.
+        $.http.fetch(`http://127.0.0.1:${w.port}${route}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${w.token}` },
+          body: JSON.stringify(body),
+        }).then(
+          r => (stop.cancel(), resolve(r)),
+          () => (stop.cancel(), resolve('none')),
+        )
       })
     // The window that answered last is kept while no better one is there, as the connector stays with its window.
     let lastWindow = ''
@@ -514,7 +513,15 @@ export const register: Register = (on, options) => {
         const dir = imagesDir(a.root)
         await $.fs.write(join(dir, '.keep'), '')
         const file = join(dir, `${c.id}-${itemId}-${Date.now().toString(36)}.png`)
-        const r = await $.process.run(pasteCommand(p), { env: { CB_SHOT: file }, timeoutMs: 20_000 }).catch(() => undefined)
+        // Each command is written out whole here, so it can be read as it is. Each prints "ok", "none" (and on Linux
+        // "notool"). The file to write is in CB_SHOT, never in the command, so a path with spaces can't break it.
+        let r: { stdout?: string } | undefined
+        if (p === 'windows')
+          r = await $.process.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-STA', '-Command', "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $i = [System.Windows.Forms.Clipboard]::GetImage(); if ($i) { $i.Save($env:CB_SHOT, [System.Drawing.Imaging.ImageFormat]::Png); 'ok' } else { 'none' }"], { env: { CB_SHOT: file }, timeoutMs: 20_000 }).catch(() => undefined)
+        else if (p === 'mac')
+          r = await $.process.run(['osascript', '-e', 'try', '-e', 'set d to (the clipboard as «class PNGf»)', '-e', 'on error', '-e', 'return "none"', '-e', 'end try', '-e', 'set f to open for access (POSIX file (system attribute "CB_SHOT")) with write permission', '-e', 'set eof f to 0', '-e', 'write d to f', '-e', 'close access f', '-e', 'return "ok"'], { env: { CB_SHOT: file }, timeoutMs: 20_000 }).catch(() => undefined)
+        else
+          r = await $.process.run(['sh', '-c', 'f="$CB_SHOT"; mkdir -p "$(dirname "$f")"; command -v wl-paste >/dev/null 2>&1 || command -v xclip >/dev/null 2>&1 || { echo notool; exit 0; }; { wl-paste --no-newline --type image/png > "$f" 2>/dev/null || xclip -selection clipboard -t image/png -o > "$f" 2>/dev/null; } && [ -s "$f" ] && echo ok || { rm -f "$f"; echo none; }'], { env: { CB_SHOT: file }, timeoutMs: 20_000 }).catch(() => undefined)
         const result = pasteResult(r?.stdout)
         if (result !== 'ok') return void $.ui.toast(noImage(p, result))
         // Changed meanwhile? Then the image stays unused, and VS Code's tidying deletes it after 30 days.

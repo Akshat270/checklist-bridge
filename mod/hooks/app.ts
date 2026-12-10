@@ -119,17 +119,17 @@ export class App {
    * or changed since we last read them. Every chat, a tool call or a press each, would otherwise read every
    * checklist ever made in this folder.
    */
-  plan(entries: Entry[], now = Date.now()): { present: string[]; read: ToRead[] } {
+  plan(entries: Entry[], now = Date.now()): { present: string[]; toRead: ToRead[] } {
     const mtime = new Map(entries.map(e => [e.name, e.mtimeMs]))
     const present = listIds(entries.map(e => e.name))
-    const read: ToRead[] = []
+    const toRead: ToRead[] = []
     for (const id of present) {
       const at = mtime.get(`${id}.json`) ?? mtime.get(`${id}.json.bak`) ?? 0
       const last = this.readAt.get(id)
       if (at > 0 && last?.mtime === at && last.at - at > SETTLED_MS && this.store.get(id)) continue
-      read.push({ id, main: join(this.dir, `${id}.json`), bak: join(this.dir, `${id}.json.bak`), mtime: at, at: now })
+      toRead.push({ id, main: join(this.dir, `${id}.json`), bak: join(this.dir, `${id}.json.bak`), mtime: at, at: now })
     }
-    return { present, read }
+    return { present, toRead }
   }
 
   /**

@@ -16,7 +16,7 @@ function world(on: any, files: Record<string, string> = {}) {
   // When each file last changed (a test can set one in the past), and how many times each was read.
   const disk = { failWrites: 0, writes: 0, mtimes: {} as Record<string, number>, reads: {} as Record<string, number> }
   // What the clipboard holds for "Paste screenshot": 'image', 'text' or 'no-tool' (wl-paste/xclip missing).
-  const clipboard = { holds: 'image' as 'image' | 'text' | 'no-tool', runs: [] as string[][] }
+  const clipboard = { holds: 'image' as 'image' | 'text' | 'no-tool', runs: [] as string[][], uname: 'Linux' }
   const seen = { status: [] as (string | undefined)[], toasts: [] as string[], prompts: [] as string[], opened: 0, tools: [] as string[], copied: [] as string[] }
   const env: Record<string, string> = { HOME: '/home/u' }
   on('env.get', (_: any, e: any) => ({ value: env[e.name] }))
@@ -42,7 +42,7 @@ function world(on: any, files: Record<string, string> = {}) {
   }))
   on('process.run', (_: any, e: any) => {
     clipboard.runs.push([...e.argv])
-    if (e.argv[0] === 'uname') return { value: { exitCode: 0, stdout: 'Linux\n', stderr: '' } }
+    if (e.argv[0] === 'uname') return { value: { exitCode: 0, stdout: `${clipboard.uname}\n`, stderr: '' } }
     if (clipboard.holds === 'no-tool') return { value: { exitCode: 0, stdout: 'notool\n', stderr: '' } }
     if (clipboard.holds === 'image') files[e.init.env.CB_SHOT] = 'PNG'
     return { value: { exitCode: 0, stdout: clipboard.holds === 'image' ? 'ok\n' : 'none\n', stderr: '' } }
@@ -321,6 +321,41 @@ test('☾ Away in the pane: pick a time, add 30 minutes, come back', async ($, o
   await ui.press({ key: 'back' })
   expect(await ui.find({ key: 'away' })).toBeDefined()
   expect(textOf(await $.tool.call({ tool: `${T}checklist_read` } as any))).not.toMatch(/AWAY/)
+  await ui.unmount()
+})
+
+test('Paste screenshot on Windows runs PowerShell, and never asks uname', async ($, on) => {
+  const { files, seen, clipboard, env } = world(on)
+  env.OS = 'Windows_NT'
+  await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: `${T}checklist_add_tasks`, tasks: [{ text: 'Check the page' }] } as any)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 't1-paste' })
+  expect(seen.toasts.at(-1)).toBe('Screenshot added.')
+  const run = clipboard.runs.at(-1)!
+  expect(run.slice(0, 5)).toEqual(['powershell.exe', '-NoProfile', '-NonInteractive', '-STA', '-Command'])
+  expect(run).toHaveLength(6)
+  expect(run[5]).toContain('$env:CB_SHOT') // the file comes in the environment, not in the command
+  expect(clipboard.runs.some(r => r[0] === 'uname')).toBe(false)
+  expect(Object.keys(files).some(f => f.endsWith('.png'))).toBe(true)
+  await ui.unmount()
+})
+
+test('Paste screenshot on a Mac runs osascript, with the file in the environment', async ($, on) => {
+  const { files, seen, clipboard } = world(on)
+  clipboard.uname = 'Darwin'
+  await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: `${T}checklist_add_tasks`, tasks: [{ text: 'Check the page' }] } as any)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 't1-paste' })
+  expect(seen.toasts.at(-1)).toBe('Screenshot added.')
+  const run = clipboard.runs.at(-1)!
+  expect(run[0]).toBe('osascript')
+  expect(run.filter(x => x === '-e')).toHaveLength(10)
+  expect(run).toContain('set d to (the clipboard as «class PNGf»)')
+  expect(run.at(-1)).toBe('return "ok"')
+  expect(run.some(x => x.includes('/home/u'))).toBe(false) // no path in the command
+  expect(Object.keys(files).some(f => f.endsWith('.png'))).toBe(true)
   await ui.unmount()
 })
 
