@@ -156,7 +156,7 @@ export const register: Register = (on, options) => {
           }
         }
         const entries = (await $.fs.exists(a.dir)) ? (await $.fs.list(a.dir)).filter(f => f.kind === 'file') : []
-        const { present, read: toRead } = a.plan(entries)
+        const { present, toRead } = a.plan(entries)
         const files: Loaded[] = []
         for (const f of toRead) {
           const main = await $.fs.read(f.main).catch(() => undefined)
