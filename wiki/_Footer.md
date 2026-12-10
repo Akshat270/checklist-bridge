@@ -1,0 +1,1 @@
+[Marketplace](https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge) · [GitHub](https://github.com/Akshat270/checklist-bridge) · [Issues](https://github.com/Akshat270/checklist-bridge/issues) · MIT licensed. Not affiliated with or endorsed by Anthropic.
