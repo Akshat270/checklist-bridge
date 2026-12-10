@@ -63,4 +63,10 @@ The README, changelog, walkthrough, messages shown in VS Code and commit message
 
 ## Editing this wiki
 
-The pages are in the `wiki/` folder of the repository, so they get reviewed like code. Change a page there and open a pull request. The page names are the file names, `_Sidebar.md` is the side menu and `_Footer.md` is the footer. Links between pages use the page name without `.md`, for example `[FAQ](FAQ)`.
+The pages are in the `wiki/` folder of the repository, so they get reviewed like code. Change a page there and open a pull request. Don't edit the pages on the Wiki tab: the next sync writes over them.
+
+When a change to `wiki/` reaches `main`, the **Sync wiki** workflow copies the folder to the GitHub wiki. A page you delete from `wiki/` is deleted from the wiki too. You can also run the workflow by hand from the Actions tab.
+
+The page names are the file names, `_Sidebar.md` is the side menu and `_Footer.md` is the footer. Links between pages use the page name without `.md`, for example `[FAQ](FAQ)`.
+
+The wiki must have one page before the first sync: open the Wiki tab and create any page once.

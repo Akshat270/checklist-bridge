@@ -1,0 +1,36 @@
+# Keeps the GitHub wiki in step with the wiki/ folder. Edit the pages in wiki/
+# (in a pull request); this copies them to the wiki after they reach main.
+#
+# Needs no secret: the built-in token may push to this repo's wiki. The wiki
+# must have at least one page first (create one by hand on the Wiki tab, once).
+name: Sync wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'wiki/**'
+      - 'scripts/sync-wiki.sh'
+      - '.github/workflows/wiki.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One sync at a time, and the newest push wins.
+concurrency:
+  group: sync-wiki
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy wiki/ to the wiki
+        env:
+          WIKI_URL: ${{ github.server_url }}/${{ github.repository }}.wiki.git
+          WIKI_TOKEN: ${{ github.token }}
+          WIKI_FROM: ${{ github.sha }}
+        run: bash scripts/sync-wiki.sh
