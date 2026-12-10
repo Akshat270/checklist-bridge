@@ -29,9 +29,80 @@ The full guide, with every key and command, is in the [main README](https://gith
 
 **Colors:** `dark` or `light`. Set it in `/config` to match your terminal.
 
-## Your data
+## Screenshots and permission questions
 
-Everything stays on your computer. Checklists are saved in `~/.checklist-bridge/mod`, and screenshots are image files on your disk. The plugin talks only to `127.0.0.1` (the Checklist Bridge VS Code extension, if you also use it). It sends nothing over the internet.
+A screenshot you paste is saved as an image file, and Claude opens it with its own Read tool. Claude Code asks you before it opens a file outside your project. To stop the question for Checklist Bridge's files only, add this rule to `permissions.allow` in your Claude Code settings:
+
+```
+"Read(~/.checklist-bridge/**)"
+```
+
+If you set `CHECKLIST_BRIDGE_HOME`, or the rule doesn't stop the question on your system (for example on Windows), write the full path of your Checklist Bridge folder instead of `~/.checklist-bridge`.
+
+The plugin never changes your permission settings or answers a permission question itself.
+
+## What it does on your computer
+
+Everything stays on your computer. The plugin sends nothing over the internet and has no accounts, analytics or telemetry.
+
+**What it writes.** Only inside `~/.checklist-bridge/` (or the folder `CHECKLIST_BRIDGE_HOME` names):
+- `mod/<folder>/<id>.json` and `<id>.json.bak`: each checklist (tasks, questions, notes and answers), and a backup of it.
+- `mod/<folder>/folder.txt`: the project folder that checklist folder belongs to.
+- `mod/images/*.png`: screenshots you paste. (An image file you type a path for stays where it is. The checklist only keeps its path.)
+- `mode.json`: whether the mod or the VS Code extension is on, and when that was set.
+
+The plugin deletes only one thing: the empty file that a failed screenshot paste leaves on Linux. Otherwise files stay until you delete the folder. If you also use the VS Code extension, it may tidy up screenshots that no checklist uses. It never writes to Claude Code's settings, hooks, `CLAUDE.md`, a build or start-up file, or any file another program runs.
+
+**What it reads.**
+- Its own files in `~/.checklist-bridge/`, and the files the VS Code extension writes there if you use it.
+- Claude Code's `~/.claude.json`, once, only to see whether an MCP server named `checklist` (the VS Code extension's) is already connected. That file can hold credentials. The plugin looks at nothing else in it and never stores or sends it.
+- Claude Code's `ide/<port>.lock` file, only for the process number of the VS Code window. That file can hold a token. The plugin reads the process number and nothing else.
+- The environment variables `HOME`, `USERPROFILE`, `OS`, `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_SSE_PORT`, `CHECKLIST_BRIDGE_HOME` and `CHECKLIST_BRIDGE_WINDOW`.
+- The clipboard, only when you press **Paste screenshot**.
+
+**What it runs.** Two fixed things, and nothing that comes from a file or from the network:
+- `uname -s` at the start of a chat on macOS and Linux, to know which clipboard tool to use.
+- When you press **Paste screenshot**, one clipboard command that saves the image on your clipboard to a file. The file's path is passed in the `CB_SHOT` environment variable.
+
+<details>
+<summary>The exact clipboard commands</summary>
+
+Windows:
+
+```
+powershell.exe -NoProfile -NonInteractive -STA -Command "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $i = [System.Windows.Forms.Clipboard]::GetImage(); if ($i) { $i.Save($env:CB_SHOT, [System.Drawing.Imaging.ImageFormat]::Png); 'ok' } else { 'none' }"
+```
+
+macOS (`osascript` reads the clipboard as a PNG and writes it to `CB_SHOT`; the script is in `hooks/clipboard.ts`).
+
+Linux:
+
+```
+sh -c 'f="$CB_SHOT"; mkdir -p "$(dirname "$f")"; command -v wl-paste >/dev/null 2>&1 || command -v xclip >/dev/null 2>&1 || { echo notool; exit 0; }; { wl-paste --no-newline --type image/png > "$f" 2>/dev/null || xclip -selection clipboard -t image/png -o > "$f" 2>/dev/null; } && [ -s "$f" ] && echo ok || { rm -f "$f"; echo none; }'
+```
+
+</details>
+
+**What it connects to.** Only `127.0.0.1`, at the port of the Checklist Bridge VS Code window on your computer, and only after you switched the checklist to the VS Code extension (`/checklist use-extension`). It sends:
+- Claude's checklist tool calls: the tool's name and its arguments (the task or question text Claude wrote), the chat's id and its folder.
+- A request for the messages you sent with **Send now** in VS Code.
+
+Each request carries a random token that the extension created on your computer. The plugin doesn't fetch anything from the internet, and it never runs a command it got back from the window.
+
+**What it puts in prompts.** When you press **Send now**, or the VS Code window sends one, it submits a message to the chat. When the checklist is in the mod, the message is a summary of what you shared: which tasks are done or not, your notes, your answers, and the path of each screenshot. When the checklist is in VS Code, the plugin submits the message the extension sends for **Send now**, and doesn't change it.
+
+**What it changes in Claude's instructions.** While the mod is on, it adds a short section to Claude's instructions that explains the checklist tools and how to use them. When your checklist is in VS Code, it adds one more paragraph saying so. It changes nothing else.
+
+**Hooks it uses.**
+- `session.start` and `session.end`: set up and stop its timers, and load the checklists.
+- `prompt.compose`: adds the instructions above.
+- `tool.call`: answers calls to its own four tools, `checklist_add_tasks`, `checklist_ask`, `checklist_read` and `checklist_edit`. When your checklist is in VS Code it passes those four calls to the window. It also refuses calls to the VS Code extension's own tools (`mcp__checklist__...`) while the mod is on, and tells Claude to use the mod's tools instead. It leaves every other tool call alone.
+- `command.run`: handles `/checklist` and nothing else.
+- `ui.render`: draws the checklist pane.
+
+It makes random ids for checklists and tasks with the built-in `crypto.randomUUID`, and falls back to `Math.random` where that isn't available. That is the only reason it looks up `crypto` by name.
+
+**What Claude sees.** Only what you share: a task you press **Done, share with Claude** on, or an answer you give. Drafts, unshared notes and unshared screenshots are not visible to Claude.
 
 ## Also in VS Code
 

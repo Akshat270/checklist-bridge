@@ -28,10 +28,5 @@
     "questions",
     "human-in-the-loop",
     "pane"
-  ],
-  "network": {
-    "hosts": [
-      "127.0.0.1"
-    ]
-  }
+  ]
 }

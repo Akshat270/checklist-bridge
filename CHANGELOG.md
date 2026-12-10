@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Changed (the mod):** Claude Code now asks before Claude opens a screenshot you shared, like it does for any file outside your project. The mod no longer answers that question for you. To stop the question, add `"Read(~/.checklist-bridge/**)"` to `permissions.allow` in your Claude Code settings.
+- The mod's README now lists everything it saves, reads, runs and connects to.
+
 ## 0.9.1
 - **New:** if a checklist's chat has ended, or a chat you resumed didn't get its checklist back, press **Connect to a chat…** (at the top of the checklist, in the **Claude checklists** list, or from the Command Palette) and pick the chat that should have it.
 - **Fixed:** after VS Code reloads, a chat that is still running is known again within seconds, so **Send now** works without waiting for the chat's next message.
