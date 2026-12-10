@@ -4,11 +4,12 @@
 
 /** A random id, from web crypto where there is one (the mod, newer Node). Older Node gets a Math.random one. */
 const randomUUID = (): string =>
-  (globalThis as any).crypto?.randomUUID?.() ??
-  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
-    const r = (Math.random() * 16) | 0;
-    return (ch === 'x' ? r : (r & 3) | 8).toString(16);
-  });
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+        const r = (Math.random() * 16) | 0;
+        return (ch === 'x' ? r : (r & 3) | 8).toString(16);
+      });
 
 /**
  * A screenshot. `data` (base64) is present for new screenshots; screenshots saved to disk are kept

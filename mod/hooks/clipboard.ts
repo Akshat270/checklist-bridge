@@ -1,8 +1,7 @@
 // "Paste screenshot": saves the image on the clipboard to a PNG file, with the system's own tools.
-// A mod can't read a pasted image or write binary files itself, so register.tsx runs one of these
-// commands with $.process.run. The file to write is passed in the CB_SHOT environment variable,
-// never in the command, so a path with spaces or quotes can't break it. Each prints "ok" or "none"
-// (and on Linux "notool" when neither wl-paste nor xclip is installed).
+// A mod can't read a pasted image or write binary files itself, so register.tsx runs one of three fixed
+// commands with $.process.run (written out whole there, one for each system). This file holds what is
+// around them: which system this is, how to read what they print, and what to tell the user.
 
 export type Platform = 'windows' | 'mac' | 'linux'
 
@@ -10,43 +9,6 @@ export type Platform = 'windows' | 'mac' | 'linux'
 export function platformFrom(osVar: string | undefined, uname: string | undefined): Platform {
   if (osVar === 'Windows_NT') return 'windows'
   return /darwin/i.test(uname ?? '') ? 'mac' : 'linux'
-}
-
-export function pasteCommand(p: Platform): string[] {
-  if (p === 'windows')
-    return [
-      'powershell.exe',
-      '-NoProfile',
-      '-NonInteractive',
-      '-STA',
-      '-Command',
-      'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; ' +
-        '$i = [System.Windows.Forms.Clipboard]::GetImage(); ' +
-        "if ($i) { $i.Save($env:CB_SHOT, [System.Drawing.Imaging.ImageFormat]::Png); 'ok' } else { 'none' }",
-    ]
-  if (p === 'mac')
-    return [
-      'osascript',
-      '-e', 'try',
-      '-e', 'set d to (the clipboard as «class PNGf»)',
-      '-e', 'on error',
-      '-e', 'return "none"',
-      '-e', 'end try',
-      '-e', 'set f to open for access (POSIX file (system attribute "CB_SHOT")) with write permission',
-      '-e', 'set eof f to 0',
-      '-e', 'write d to f',
-      '-e', 'close access f',
-      '-e', 'return "ok"',
-    ]
-  // Wayland first, then X11. Nothing is left behind when there is no image.
-  return [
-    'sh',
-    '-c',
-    'f="$CB_SHOT"; mkdir -p "$(dirname "$f")"; ' +
-      'command -v wl-paste >/dev/null 2>&1 || command -v xclip >/dev/null 2>&1 || { echo notool; exit 0; }; ' +
-      '{ wl-paste --no-newline --type image/png > "$f" 2>/dev/null || xclip -selection clipboard -t image/png -o > "$f" 2>/dev/null; } ' +
-      '&& [ -s "$f" ] && echo ok || { rm -f "$f"; echo none; }',
-  ]
 }
 
 /** How to put a screenshot on the clipboard, in a few words. */
