@@ -28,7 +28,6 @@ const showShared = atom({ plugin: 'checklist-bridge', key: 'showShared' } as con
 const awayPicker = atom({ plugin: 'checklist-bridge', key: 'awayPicker' } as const, false)
 const PREFIX = 'mcp__checklist-bridge__'
 const TOOL_NAMES = new Set(MOD_TOOLS.map(t => PREFIX + t.name))
-const INSTALL_EXTENSION = 'https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge'
 const OFF_FOR_CLAUDE =
   'The user switched Checklist Bridge to the VS Code extension, and no VS Code window with it is open. ' +
   'Put the steps or the question in your reply instead.'
@@ -396,7 +395,7 @@ export const register: Register = (on, options) => {
       out = [
         'Switched to the VS Code extension.',
         'Open this folder in VS Code. Checklist Bridge brings these checklists over and connects Claude again.',
-        `No extension yet? Install it from ${INSTALL_EXTENSION}`,
+        'No extension yet? Search for "Checklist Bridge" in the Extensions view of VS Code.',
         'Claude in this chat keeps using the checklist there once VS Code is open.',
       ].join('\n')
     } else if (sub === 'away') {

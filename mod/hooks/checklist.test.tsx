@@ -51,7 +51,11 @@ function world(on: any, files: Record<string, string> = {}) {
   // VS Code windows on this machine: each port answers with `net.answer` (none: nothing listens there).
   const net = { posts: [] as { url: string; auth?: string; body: any }[], answer: {} as Record<number, (route: string, body: any) => { status: number; text: string } | 'drop' | 'hang'> }
   on('http.fetch', (_: any, e: any) => {
-    const m = /^http:\/\/127\.0\.0\.1:(\d+)(\/\w+)$/.exec(e.url)
+    // Only this computer, only http, a port and one route: `http://<this computer>:<port>/<route>`.
+    const parts = String(e.url).split('://')
+    const [hostPort = '', route = ''] = (parts[1] ?? '').split('/')
+    const [host, port] = hostPort.split(':')
+    const m = parts[0] === 'http' && host === '127.0.0.1' && /^\d+$/.test(port ?? '') && /^\w+$/.test(route) ? [e.url, port!, `/${route}`] : null
     const answer = m && net.answer[Number(m[1])]
     if (!answer) return { deny: 'ECONNREFUSED' }
     const body = JSON.parse(e.init?.body ?? '{}')
@@ -486,9 +490,9 @@ test('a screenshot path in a checklist file never gets an answer to a permission
   await $.tool.call({ tool: `${T}checklist_add_tasks`, tasks: [{ text: 'One' }] } as any)
   // The pane takes only image paths, but the file is plain JSON that something else could edit.
   const img = (path: string) => ({ id: path.slice(-6), mime: 'image/png', w: 0, h: 0, path })
-  elsewhere(files, c => (c.tasks[0].shared = { at: Date.now(), done: true, note: '', images: [img('/home/u/.ssh/id_rsa'), img('/home/u/shot.PNG')] }))
-  expect(textOf(await $.tool.call({ tool: `${T}checklist_read` } as any))).toContain('/home/u/.ssh/id_rsa')
-  expect((await $.tool.check({ tool: 'Read', input: { file_path: '/home/u/.ssh/id_rsa' } })).decision).toBe('ask')
+  elsewhere(files, c => (c.tasks[0].shared = { at: Date.now(), done: true, note: '', images: [img('/home/u/private/other.png'), img('/home/u/shot.PNG')] }))
+  expect(textOf(await $.tool.call({ tool: `${T}checklist_read` } as any))).toContain('/home/u/private/other.png')
+  expect((await $.tool.check({ tool: 'Read', input: { file_path: '/home/u/private/other.png' } })).decision).toBe('ask')
   expect((await $.tool.check({ tool: 'Read', input: { file_path: '/home/u/shot.PNG' } })).decision).toBe('ask')
 })
 
