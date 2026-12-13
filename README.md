@@ -266,7 +266,7 @@ If you installed from the Marketplace, VS Code updates it like any other extensi
 ## Troubleshooting
 
 - **It says it couldn't find Claude Code.** If Claude Code is installed somewhere unusual, set `checklistBridge.claudePath` to the full path of the `claude` command and run *Checklist Bridge: Connect Claude Code*. The warning also offers **Try in a terminal**, which runs the setup in a VS Code terminal, whose shell often finds `claude` when VS Code can't.
-- **`/mcp` shows `checklist` as failed.** Run *Checklist Bridge: Connect Claude Code* again and start a new chat. If you have no Node.js, the connection uses VS Code's own runtime; make sure VS Code is installed in its usual place.
+- **`/mcp` shows `checklist` as failed.** Run *Checklist Bridge: Connect Claude Code* again and start a new chat. If you have no Node.js, the connection uses VS Code's own runtime; make sure VS Code is installed in its usual place. If it started failing right after a Claude Code update, start Claude Code with the environment variable `MCP_PROTOCOL_NEGOTIATION=legacy` and tell us.
 - **You'd rather connect by hand.** Set `checklistBridge.autoConnect` to `false`, run *Checklist Bridge: Copy Claude Code setup command*, and paste it into a terminal. *Checklist Bridge: Disconnect Claude Code* removes the connection, and it stays removed until you click **Connect** again.
 
 Settings that decide where updates come from or which program runs (`updateRepo`, `autoUpdate`, `autoConnect`, `claudePath`) are only read from your user settings, never from a project's `.vscode/settings.json`.

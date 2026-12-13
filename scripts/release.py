@@ -17,6 +17,12 @@ pkg = json.load(open('package.json'))
 version = pkg['version']
 note = sys.argv[1] if len(sys.argv) > 1 else ''
 
+# The connector reports this version to Claude Code (/mcp shows it).
+src = open('src/connector.ts').read()
+patched = re.sub(r"const VERSION = '[^']*';", f"const VERSION = '{version}';", src, count=1)
+if patched != src:
+    open('src/connector.ts', 'w').write(patched)
+
 # Full types come from `npm install`; without them, build against the bundled stub.
 cfg = '.' if os.path.exists('node_modules/@types/vscode') else 'tsconfig.offline.json'
 tsc = ['npx', '--no-install', 'tsc'] if os.path.exists('node_modules/.bin/tsc') else ['tsc']

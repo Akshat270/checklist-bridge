@@ -7,7 +7,14 @@ import { execFile } from 'child_process';
 import { TOOLS, SERVER_INSTRUCTIONS, ToolResult } from './model';
 import { pickWindow, readWindows, WindowInfo } from './registry';
 
-const VERSION = '0.4.5';
+// Kept equal to package.json's version by scripts/release.py; test/protocol.test.js checks it.
+const VERSION = '0.9.1';
+/**
+ * The MCP versions this connector speaks: the ones that open with an `initialize` handshake, newest first.
+ * It does NOT speak 2026-07-28 ("MCP 2.0"), on purpose: Claude Code does not register a channel server that
+ * connects on that version, and "Send now" depends on channels. See the note at `default:` in handle().
+ */
+const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const SERVER_NAME = process.env.CHECKLIST_BRIDGE_SERVER_NAME || 'checklist';
 const cwd = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 // One checklist per chat: the parent process is the Claude Code session that spawned us,
@@ -236,7 +243,8 @@ async function handle(msg: any) {
     case 'initialize':
       client = msg.params?.clientInfo?.name ?? client;
       return reply({
-        protocolVersion: msg.params?.protocolVersion ?? '2025-06-18',
+        // The client's version if we speak it, else our newest: a client that can't use that ends the connection.
+        protocolVersion: PROTOCOL_VERSIONS.includes(msg.params?.protocolVersion) ? msg.params.protocolVersion : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false }, experimental: { 'claude/channel': {} } },
         serverInfo: { name: 'checklist-bridge', version: VERSION },
         instructions: SERVER_INSTRUCTIONS,
@@ -246,6 +254,7 @@ async function handle(msg: any) {
     case 'tools/list':
       return reply({ tools: TOOLS });
     case 'notifications/cancelled':
+      // The call then ends without a reply: the spec says a cancelled request gets no further messages.
       inflight.get(msg.params?.requestId)?.abort();
       return;
     case 'tools/call': {
@@ -269,13 +278,21 @@ async function handle(msg: any) {
             )
           : undefined;
       try {
-        return reply(await call(name, msg.params?.arguments ?? {}, ac.signal));
+        const result = await call(name, msg.params?.arguments ?? {}, ac.signal);
+        if (!ac.signal.aborted) reply(result);
+        return;
       } finally {
         if (timer) clearInterval(timer);
         inflight.delete(id);
       }
     }
     default:
+      // `server/discover` (the 2026-07-28 probe Claude Code sends first) lands here, and must keep getting
+      // "method not found": the spec's signal for an `initialize` server. Claude Code then falls back to
+      // `initialize` and the `claude/channel` capability works. Do not answer it with a discover result: Claude
+      // Code would connect on 2026-07-28, where it does not register channels (Send now). Do not answer it with a
+      // modern error either: the spec treats that as "a modern server". Answer it quickly, too: Claude Code
+      // remembers a slow probe and skips it for 7 days.
       if (isRequest) fail(-32601, `Method not found: ${msg?.method}`);
   }
 }
