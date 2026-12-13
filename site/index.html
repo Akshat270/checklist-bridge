@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checklist Bridge: a checklist for every Claude Code chat</title>
+<meta name="description" content="Give every Claude Code chat its own checklist of manual tasks and questions for later, in VS Code or right inside Claude Code. Claude sees only what you share. Free and open source.">
+<link rel="canonical" href="{{site}}">
+<meta name="theme-color" content="#1f1f1f">
+<link rel="icon" href="img/icon.png" type="image/png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Checklist Bridge">
+<meta property="og:title" content="Checklist Bridge: a checklist for every Claude Code chat">
+<meta property="og:description" content="The things only you can do, and the decisions you can make later, no longer get lost in the chat. For Claude Code, in VS Code or the terminal.">
+<meta property="og:url" content="{{site}}">
+<meta property="og:image" content="{{site}}og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Stop hunting for manual steps in the chat. Two Checklist Bridge checklists next to a Claude chat.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Checklist Bridge: a checklist for every Claude Code chat">
+<meta name="twitter:description" content="The things only you can do, and the decisions you can make later, no longer get lost in the chat.">
+<meta name="twitter:image" content="{{site}}og.png">
+<script>
+  // Set the theme before the page paints, so a saved choice doesn't flash the other one.
+  try { var t = localStorage.getItem('cb-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Checklist Bridge",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "softwareVersion": "{{version}}",
+  "description": "A checklist for every Claude Code chat: the manual tasks and questions Claude needs from you. A VS Code extension, and a mod for Claude Code.",
+  "url": "{{site}}",
+  "downloadUrl": "https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge",
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "Akshat270", "url": "https://github.com/Akshat270" }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="img/icon.png" alt="" width="26" height="26">Checklist Bridge</a>
+    <nav aria-label="Main">
+      <a class="hide-sm" href="#features">Features</a>
+      <a class="hide-sm" href="#screenshots">Screenshots</a>
+      <a href="#install">Install</a>
+      <a class="hide-sm" href="#faq">FAQ</a>
+      <a class="hide-sm" href="changelog.html">Changelog</a>
+      <a href="https://github.com/Akshat270/checklist-bridge">GitHub</a>
+      <button class="icon-btn" type="button" id="theme" aria-label="Switch between light and dark" title="Switch between light and dark">
+        <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.5 5.5 0 0 1 6.4 2.5a5.5 5.5 0 1 0 7.1 7.1z"/></svg>
+        <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">For Claude Code</p>
+      <h1>Stop hunting for manual steps in the chat.</h1>
+      <p class="lead">Every Claude chat gets its own checklist for the things only you can do, and the decisions you can make later. Use it in VS Code, or right inside Claude Code.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>Install for VS Code</a>
+        <a class="btn btn-secondary" href="#mod">Get the Claude Code mod</a>
+      </div>
+      <p class="meta">
+        <a class="pill" href="changelog.html" title="See what changed">v{{version}}</a>
+        <span>Free · MIT license · macOS, Windows and Linux</span>
+        <a href="https://github.com/Akshat270/checklist-bridge">★ Star on GitHub</a>
+      </p>
+    </div>
+    <div class="hero-shot">
+      <img class="on-dark" src="img/checklist-dark.png" width="840" height="1946" alt="A checklist in VS Code: an urgent task pinned at the top, grouped tasks below, and a progress bar">
+      <img class="on-light" src="img/checklist-light.png" width="840" height="1946" alt="The same checklist in a light theme">
+    </div>
+  </div>
+</div>
+
+<section id="features" aria-labelledby="features-h">
+  <div class="wrap">
+    <div class="head">
+      <h2 id="features-h">Claude adds the tasks. You decide when they're done.</h2>
+      <p>When Claude Code needs you to create an API key, run a command, click through a dashboard or test a page, it usually buries the steps in a long chat. Checklist Bridge puts them next to the chat instead.</p>
+    </div>
+
+    <div class="promise">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="m5.4 8.2 1.8 1.8 3.4-3.8"/></svg>
+      <p><b>Claude never assumes.</b> It can read only the tasks and answers you've shared: done, not done, your note, your screenshots. Anything else shows up as "waiting".</p>
+    </div>
+
+    <div class="features">
+      <div class="card"><h3>Tasks with context</h3><p>Where to click, plus a one-click <b>Copy</b> for commands and values. Tag tasks <span class="tag tag-urgent">Urgent</span> <span class="tag tag-important">Important</span> <span class="tag tag-quick">Quick</span> and more.</p></div>
+      <div class="card"><h3>Questions for later</h3><p>Decisions go to their own <b>Decide</b> section, with options, details and Claude's pick. Claude keeps working while you think.</p></div>
+      <div class="card"><h3>Steps and roadmaps</h3><p>When things must happen in order, they show as numbered steps. Big jobs become phases, and only the next step is open.</p></div>
+      <div class="card"><h3>Notes and screenshots</h3><p>Write a note, or paste or drag in a screenshot. It reaches Claude only with the task it belongs to.</p></div>
+      <div class="card"><h3>Share on your terms</h3><p>Share one task, share them all, share as <i>not done</i> with a note, or take it back before Claude reads it.</p></div>
+      <div class="card"><h3>Send now</h3><p>Hand an answer to Claude straight away, in the terminal or the Claude panel, without typing it out again.</p></div>
+      <div class="card"><h3>Away mode</h3><p>Leaving for a while? Say when you'll be back. Claude stops waiting, does what it safely can, and leaves the rest for you.</p></div>
+      <div class="card"><h3>One checklist per chat</h3><p>Running several agents? Each chat has its own list, in the window where it runs. A resumed chat gets its list back.</p></div>
+      <div class="card"><h3>Private and safe</h3><p>Everything stays on your computer. Checklists survive reloads, and updates are checked against a SHA-256 before they install.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="screenshots" aria-labelledby="shots-h">
+  <div class="wrap">
+    <div class="head">
+      <h2 id="shots-h">Built for a narrow column next to the chat</h2>
+      <p>Calm to read at a glance. It follows your VS Code theme, light or dark. Select a picture to see it full size.</p>
+    </div>
+
+    <div class="shots">
+      <figure class="shot">
+        <a href="img/checklist-dark.png"><img src="img/checklist-dark.png" width="840" height="1946" loading="lazy" alt="An urgent task pinned at the top, grouped tasks below, and a progress bar"></a>
+        <figcaption><b>The next task stands out</b>Open and highlighted. Urgent ones turn red.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="img/checklist-steps.png"><img src="img/checklist-steps.png" width="840" height="1912" loading="lazy" alt="A roadmap in three phases with numbered steps; the next step is open and shows a command to copy"></a>
+        <figcaption><b>Steps in order</b>Phases, numbered steps and a command to copy.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="img/checklist-decide.png"><img src="img/checklist-decide.png" width="840" height="2836" loading="lazy" alt="The Decide section: an urgent question about payment gateways with Claude's pick highlighted"></a>
+        <figcaption><b>Questions for later</b>Options, details, and Claude's pick with its reason.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="img/checklist-shared.png"><img src="img/checklist-shared.png" width="840" height="1996" loading="lazy" alt="Several ticked tasks with a Share all bar at the bottom, and the Shared with Claude section"></a>
+        <figcaption><b>You choose what Claude sees</b>Tick, share, and watch what Claude has read.</figcaption>
+      </figure>
+    </div>
+
+    <div class="demo">
+      <img src="img/video-preview.gif" width="540" height="540" loading="lazy" alt="Checklist Bridge in action: Claude adds an urgent task, you tick it, write a note, paste a screenshot and press Share, and Claude reads it">
+      <div>
+        <h3>See it in 44 seconds</h3>
+        <p>Claude adds an urgent task. You tick it, write a note, paste a screenshot and press <b>Share</b>. Claude reads it and carries on.</p>
+        <a class="btn btn-ghost" href="https://github.com/Akshat270/checklist-bridge/blob/main/promo/video/output/checklist-bridge-promo-square.mp4">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9l7-4.5z"/></svg>Watch the video</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install" aria-labelledby="install-h">
+  <div class="wrap">
+    <div class="head">
+      <h2 id="install-h">Two ways to use it. Pick one.</h2>
+      <p>You can switch at any time, and your open checklists come with you.</p>
+    </div>
+
+    <div class="compare">
+      <div class="card" id="vscode">
+        <h3>VS Code extension</h3>
+        <p class="sub">A tab in VS Code, next to the chat.</p>
+        <a class="btn btn-primary" style="margin-top:0" href="https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge">Install from the Marketplace</a>
+        <p class="note">Or run this in a terminal:</p>
+        <div class="cmd"><code>code --install-extension Akshat270.checklist-bridge</code><button type="button" data-copy="code --install-extension Akshat270.checklist-bridge"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3.5V9A1.5 1.5 0 0 0 4 10.5h1.5"/></svg><span>Copy</span></button></div>
+        <p class="note">Using Cursor or VSCodium? <a href="{{vsix}}">Download the .vsix</a> and choose <b>Install from VSIX…</b> in the Extensions view.</p>
+      </div>
+      <div class="card" id="mod">
+        <h3>Claude Code mod</h3>
+        <p class="sub">A pane inside Claude Code. No VS Code needed.</p>
+        <p class="note" style="margin-top:0">Type this in Claude Code, then start a new chat:</p>
+        <div class="cmd"><code>/plugin install checklist-bridge --marketplace Akshat270/checklist-bridge</code><button type="button" data-copy="/plugin install checklist-bridge --marketplace Akshat270/checklist-bridge"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3.5V9A1.5 1.5 0 0 0 4 10.5h1.5"/></svg><span>Copy</span></button></div>
+        <p class="note">From a shell, <code>claude plugin install checklist-bridge --marketplace Akshat270/checklist-bridge</code> does the same. Mods are new in Claude Code, so update it if the command isn't recognised.</p>
+      </div>
+    </div>
+
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th scope="col"></th><th scope="col">VS Code extension</th><th scope="col">Claude Code mod</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Where it shows</th><td>A tab in VS Code, next to the chat</td><td>A pane inside Claude Code</td></tr>
+          <tr><th scope="row">Needs VS Code</th><td>Yes (also Cursor and VSCodium)</td><td>No</td></tr>
+          <tr><th scope="row">Works with Claude in</th><td>The terminal or the Claude panel in VS Code</td><td>The terminal, the Claude desktop app and the VS Code Claude panel</td></tr>
+          <tr><th scope="row">Install</th><td>The Marketplace, or a <code>.vsix</code> file</td><td><code>/plugin install</code>, from this repo</td></tr>
+          <tr><th scope="row">Send now</th><td>Reaches Claude in the terminal or the Claude panel</td><td>Hands what you shared to Claude as a message</td></tr>
+          <tr><th scope="row">Screenshots</th><td>Paste, drag in, or click the picture icon</td><td>The <b>Paste screenshot</b> button, or an image file's path</td></tr>
+          <tr><th scope="row">Keyboard</th><td>Tab, Enter and the arrow keys; works with screen readers</td><td>One-key shortcuts such as <code>d</code> for done</td></tr>
+          <tr><th scope="row">Away mode</th><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td></tr>
+          <tr><th scope="row">Switch later</th><td><span class="yes">Yes</span>, and your checklists come with you</td><td><span class="yes">Yes</span>, with <code>/checklist use-extension</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Both need <a href="https://docs.claude.com/en/docs/claude-code/overview">Claude Code</a>. The extension needs VS Code 1.85 or newer.</p>
+  </div>
+</section>
+
+<section id="faq" aria-labelledby="faq-h">
+  <div class="wrap">
+    <div class="head"><h2 id="faq-h">Questions people ask</h2></div>
+    <div class="faq">
+      <details><summary>Do I need Claude Code?</summary><div><p>Yes. Checklist Bridge works with <a href="https://docs.claude.com/en/docs/claude-code/overview">Claude Code</a>, in the terminal or in the VS Code extension. It doesn't add a chat of its own.</p></div></details>
+      <details><summary>Do I need VS Code?</summary><div><p>No. Use the Claude Code mod instead. The checklist opens in a pane inside Claude Code, in the terminal or the Claude desktop app.</p></div></details>
+      <details><summary>Does Claude see my checklist before I share it?</summary><div><p>No. Claude sees only the tasks and answers you've shared. Everything else shows as "waiting". You can take a task back until Claude has read it.</p></div></details>
+      <details><summary>Does it send my data anywhere?</summary><div><p>No. Checklists, notes and screenshots stay on your computer. Claude Code talks to the extension on <code>127.0.0.1</code> only. The mod sends nothing over the internet.</p><p>The extension makes one network request: it checks GitHub for updates. You can switch that off with the <code>checklistBridge.autoUpdate</code> setting.</p></div></details>
+      <details><summary>Can I use the extension and the mod together?</summary><div><p>One at a time. When you switch, your open checklists for that folder come with you.</p></div></details>
+      <details><summary>What if I have several chats?</summary><div><p>Each chat has its own checklist, in the window where it runs. A chat you resume gets its checklist back.</p></div></details>
+      <details><summary>What if I leave while Claude waits for me?</summary><div><p>Use away mode. Say when you'll be back. Claude stops waiting, does what it safely can, and stops with a short summary of what's left. Nothing wakes it when your time ends, so an idle chat doesn't cost you anything. Press <b>Send now</b> when you're back.</p></div></details>
+      <details><summary>Does it work in Cursor or VSCodium?</summary><div><p>Yes. <a href="{{vsix}}">Download the .vsix</a>, open the Extensions view, click <b>…</b> and choose <b>Install from VSIX…</b>.</p></div></details>
+      <details><summary>Does it work on Windows, macOS and Linux?</summary><div><p>Yes, all three.</p></div></details>
+      <details><summary>Something isn't working.</summary><div><p>Check the <a href="https://github.com/Akshat270/checklist-bridge/wiki/Troubleshooting">troubleshooting page</a>, or <a href="https://github.com/Akshat270/checklist-bridge/issues/new">open an issue</a> and say what you tried.</p></div></details>
+    </div>
+  </div>
+</section>
+
+<section class="closing" aria-labelledby="close-h">
+  <div class="wrap">
+    <h2 id="close-h">Give your next Claude chat a checklist.</h2>
+    <p>Free and open source. If it saves you time, a star on GitHub or a review helps other people find it.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge">Install for VS Code</a>
+      <a class="btn btn-ghost" href="https://github.com/Akshat270/checklist-bridge">★ Star on GitHub</a>
+      <a class="btn btn-ghost" href="https://github.com/Akshat270/checklist-bridge/issues/new">Report a bug or suggest an idea</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Checklist Bridge v{{version}} · MIT license · Made for Claude Code. Not an official Anthropic product.</p>
+    <ul>
+      <li><a href="https://github.com/Akshat270/checklist-bridge">GitHub</a></li>
+      <li><a href="https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge">Marketplace</a></li>
+      <li><a href="https://github.com/Akshat270/checklist-bridge/wiki">Docs</a></li>
+      <li><a href="changelog.html">Changelog</a></li>
+      <li><a href="https://github.com/Akshat270/checklist-bridge/issues">Issues</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>
