@@ -47,6 +47,17 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail
     await page.locator('[data-act="reset"]').click();
     check(/t1\s+waiting[\s\S]*q1\s+waiting/.test(await view()), 'Start over resets the demo');
 
+    // The live region for screen readers outlives every redraw, and says what happened.
+    const live = page.locator('#demo-status');
+    check((await live.getAttribute('aria-live')) === 'polite' && (await live.innerText()).includes('start over') === false, 'a polite live region sits outside the redrawn demo');
+    await page.locator('[data-act="open"][data-id="t1"]').click();
+    await page.locator('input[data-act="tick"][data-id="t1"]').check();
+    await page.locator('[data-act="share"][data-id="t1"]').first().click();
+    await page.waitForTimeout(150);
+    check(/t1 shared as done/.test(await live.innerText()), 'sharing is announced');
+    check((await page.locator('.cview').getAttribute('aria-live')) === null, 'the redrawn pane is not itself a live region');
+    check(await page.locator('#nav-try').isVisible(), 'the \"Try it\" menu link shows when JavaScript runs');
+
     // Copy buttons and the release bar.
     check(await page.locator('#announce').isVisible(), 'the release bar shows');
     await page.locator('#announce-close').click();
@@ -59,6 +70,7 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail
     const plain = await ctx.newPage();
     await plain.goto('file://' + path.join(out, 'index.html'));
     check(!(await plain.locator('#try').isVisible()), 'without JavaScript the demo is hidden');
+    check(!(await plain.locator('#nav-try').isVisible()), 'without JavaScript the "Try it" menu link is hidden too');
     check(await plain.locator('#install').isVisible(), 'without JavaScript the install section still shows');
   } finally {
     await browser.close();

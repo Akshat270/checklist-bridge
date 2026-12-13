@@ -10,7 +10,7 @@
 //   _doc.html               the template for every docs page
 // Placeholders look like {{name}}. A page that uses one this script doesn't know is an error.
 //
-// Analytics are off unless the GOATCOUNTER_CODE environment variable is set (the Pages workflow reads it from a
+// Analytics are off unless the GOATCOUNTER_CODE environment variable is set and valid (the Pages workflow reads it from a
 // repository variable of the same name). Then the page counts visits with GoatCounter, which sets no cookies.
 const fs = require('fs'), path = require('path');
 
@@ -106,7 +106,11 @@ function blocks(lines, ctx) {
   return out.join('\n');
 }
 
-const markdown = (text, ctx) => blocks(text.split(/\r?\n/), { ids: new Set(), ...ctx });
+// `ctx` is filled in as it goes (ctx.title is the first h1), so the caller must pass the object it will read from.
+function markdown(text, ctx = {}) {
+  ctx.ids = new Set();
+  return blocks(text.split(/\r?\n/), ctx);
+}
 
 function changelogHtml(md) {
   const out = [];
@@ -171,8 +175,13 @@ function fill(template, vars, partials) {
 function build(outDir) {
   const OUT = path.resolve(outDir || process.argv[2] || path.join(ROOT, '_site'));
   const latest = JSON.parse(fs.readFileSync(path.join(ROOT, 'latest.json'), 'utf8'));
-  const code = process.env.GOATCOUNTER_CODE || '';
-  if (code && !/^[a-z0-9-]{1,40}$/.test(code)) throw new Error('GOATCOUNTER_CODE can only hold lowercase letters, numbers and hyphens');
+  // A repository variable often arrives with a stray space, newline or capital. Tidy it; if it still isn't a valid
+  // GoatCounter code, skip analytics rather than stop the whole page from publishing.
+  let code = (process.env.GOATCOUNTER_CODE || '').trim().toLowerCase();
+  if (code && !/^[a-z0-9-]{1,40}$/.test(code)) {
+    console.error('GOATCOUNTER_CODE can only hold letters, numbers and hyphens, so the page is built without visit counts.');
+    code = '';
+  }
   const common = {
     site: SITE_URL,
     version: esc(latest.version),
@@ -229,7 +238,8 @@ function build(outDir) {
         `<li><a href="${docHref(p.name)}"${docHref(p.name) === here ? ' aria-current="page"' : ''}>${esc(p.title)}</a></li>`).join('')}</ul>`)).join('\n');
     const firstPara = /<p>([\s\S]*?)<\/p>/.exec(content);
     const description = firstPara ? firstPara[1].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').slice(0, 200) : '';
-    const title = name === 'Home' ? 'Documentation' : ctx.title;
+    const listed = nav.flatMap((g) => g.pages).find((p) => p.name === name);
+    const title = name === 'Home' ? 'Documentation' : ctx.title || (listed && listed.title) || name.replace(/-/g, ' ');
     write('docs/' + here, docTemplate, { title: esc(`${title} · Checklist Bridge docs`), description: esc(description), content, sidebar, edit: `${REPO_URL}/blob/main/wiki/${name}.md` });
   }
 

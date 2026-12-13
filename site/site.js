@@ -2,6 +2,10 @@
 (function () {
   var root = document.documentElement;
 
+  // The demo needs JavaScript, so its menu link only shows when JavaScript runs.
+  var tryLink = document.getElementById('nav-try');
+  if (tryLink) tryLink.hidden = false;
+
   var toggle = document.getElementById('theme');
   if (toggle) toggle.addEventListener('click', function () {
     var dark = root.dataset.theme ? root.dataset.theme === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches;

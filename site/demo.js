@@ -139,9 +139,17 @@
     }).join('');
     var h = '<div class="dclaude"><div class="dtitle small">What Claude sees</div>';
     h += '<p class="dcap">This is what <code>checklist_read</code> returns. Unshared items show as waiting, even if you ticked them or typed a note.</p>';
-    h += '<div class="cview" role="status" aria-live="polite">' + lines + '</div>';
+    h += '<div class="cview">' + lines + '</div>';
     state.replies.forEach(function (r) { h += '<div class="creply"><b>Claude:</b> ' + esc(r) + '</div>'; });
     return h + '</div>';
+  }
+
+  // The pane is redrawn on every action, so what screen readers hear comes from one element that stays put.
+  var statusEl = document.getElementById('demo-status');
+  function say(msg) {
+    if (!statusEl) return;
+    statusEl.textContent = '';
+    setTimeout(function () { statusEl.textContent = msg; }, 50);
   }
 
   function render() {
@@ -174,11 +182,12 @@
       if (find(id).kind === 'question') s.as = 'done';
       state.open = current() ? current().id : '';
       var next = current(); focusKey = next ? 'open-' + next.id : 'send';
+      say(id + (find(id).kind === 'question' ? ' answered' : ' shared as ' + (s.as === 'done' ? 'done' : 'not done')) + '. Claude can see it now, and has not read it yet.');
       render();
     }
-    else if (act === 'takeback') { var b = st(id); b.shared = false; b.read = false; state.open = id; focusKey = 'open-' + id; render(); }
-    else if (act === 'send') { reply(); focusKey = 'reset'; render(); }
-    else if (act === 'reset') { reset(); focusKey = 'open-t1'; render(); }
+    else if (act === 'takeback') { var b = st(id); b.shared = false; b.read = false; state.open = id; focusKey = 'open-' + id; say(id + ' taken back. Claude sees it as waiting.'); render(); }
+    else if (act === 'send') { reply(); focusKey = 'reset'; say(state.replies[state.replies.length - 1]); render(); }
+    else if (act === 'reset') { reset(); focusKey = 'open-t1'; say('Demo reset. Claude sees everything as waiting.'); render(); }
   });
   root.addEventListener('change', function (e) {
     var t = e.target, act = t.getAttribute('data-act'), id = t.getAttribute('data-id');

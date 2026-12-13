@@ -41,6 +41,7 @@ for (const f of pages) {
   check(!dead.length, `${f}: every #link has a target` + (dead.length ? ': ' + dead.join(', ') : ''));
   check(!/\bon\w+="/.test(html), `${f}: no inline event handlers`);
   check(/<html lang="en">/.test(html) && /<meta name="viewport"/.test(html) && /<title>[^<]+<\/title>/.test(html), `${f}: has lang, viewport and title`);
+  check(!/<title>[^<]*\b(undefined|null|NaN)\b/.test(html) && !/content="[^"]*\b(undefined|null)\b[^"]*"/.test(html), `${f}: no "undefined" in the title or the share text`);
   check(!/<img(?![^>]*\balt=)[^>]*>/.test(html), `${f}: every picture has alt text`);
   check(/<link rel="canonical" href="https:\/\/akshat270\.github\.io\/checklist-bridge\//.test(html), `${f}: names its canonical address`);
   check(!/<script[^>]+goatcounter/.test(html), `${f}: no analytics unless GOATCOUNTER_CODE is set`);
@@ -59,6 +60,7 @@ check(index.includes('github.com/Akshat270/checklist-bridge/issues'), 'the page 
 check(index.includes('class="on-dark"') && index.includes('class="on-light"'), 'the hero has a dark and a light picture');
 
 // The demo, the release bar and the analytics switch.
+check(/id="nav-try"[^>]*hidden/.test(read('index.html')) && /nav-try/.test(fs.readFileSync(path.join(ROOT, 'site/site.js'), 'utf8')), 'the "Try it" menu link stays hidden until JavaScript shows it');
 check(index.includes('id="demo"') && index.includes('demo.js') && fs.existsSync(path.join(out, 'demo.js')), 'the live demo is on the home page');
 check(index.includes('data-version="' + latest.version + '"') && index.includes('id="announce-close"'), 'the release bar names the current version and can be dismissed');
 check(index.includes('issues/new?title=Web%20page%20feedback&amp;body='), 'every page links to a pre-filled feedback issue');
@@ -66,12 +68,17 @@ const on = require('child_process').spawnSync(process.execPath, [path.join(ROOT,
 const onHtml = on.status === 0 ? fs.readFileSync(path.join(out + '-on', 'index.html'), 'utf8') : '';
 check(onHtml.includes('data-goatcounter="https://checklist-bridge.goatcounter.com/count"') && onHtml.includes('without cookies'), 'with GOATCOUNTER_CODE set, the page counts visits and says so');
 const badCode = require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'scripts/build-site.js'), out + '-bad'], { encoding: 'utf8', env: { ...process.env, GOATCOUNTER_CODE: '"><script>x' } });
-check(badCode.status !== 0, 'a bad GOATCOUNTER_CODE stops the build');
+check(badCode.status === 0 && /GOATCOUNTER_CODE/.test(badCode.stderr) && !/goatcounter/.test(fs.readFileSync(path.join(out + '-bad', 'index.html'), 'utf8').replace(/GoatCounter/g, '')), 'a bad GOATCOUNTER_CODE is reported and the page is built without analytics');
+const spaced = require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'scripts/build-site.js'), out + '-sp'], { encoding: 'utf8', env: { ...process.env, GOATCOUNTER_CODE: ' Checklist-Bridge\n' } });
+check(spaced.status === 0 && fs.readFileSync(path.join(out + '-sp', 'index.html'), 'utf8').includes('https://checklist-bridge.goatcounter.com/count'), 'a code with spaces or capitals is tidied up and used');
+fs.rmSync(out + '-bad', { recursive: true, force: true });
+fs.rmSync(out + '-sp', { recursive: true, force: true });
 fs.rmSync(out + '-on', { recursive: true, force: true });
 
 // Docs come from the wiki: links between wiki pages become links between docs pages.
 const gs = read('docs/getting-started.html');
 check(!/href="(Getting-Started|Send-Now|Using-the-Checklist)/.test(gs) && gs.includes('href="send-now.html'), 'wiki links become docs links');
+check(/<title>Send now · Checklist Bridge docs<\/title>/.test(read('docs/send-now.html')) && /<title>Away mode · /.test(read('docs/away-mode.html')), 'a docs page is titled after its heading')
 check(read('docs/index.html').includes('href="getting-started.html"'), 'the docs home links to the other docs');
 check(read('docs/privacy-and-safety.html').includes('<h1 id="privacy-and-safety">'), 'the privacy page is the wiki page');
 const mdOut = markdown('# T\n\n1. one\n   ```\n   code <b>\n   ```\n2. two\n\n| a | b |\n|---|---|\n| `x` | y |\n\n## Same\n\n## Same\n');
