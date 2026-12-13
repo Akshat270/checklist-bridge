@@ -1,31 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Checklist Bridge: a checklist for every Claude Code chat</title>
-<meta name="description" content="Give every Claude Code chat its own checklist of manual tasks and questions for later, in VS Code or right inside Claude Code. Claude sees only what you share. Free and open source.">
-<link rel="canonical" href="{{site}}">
-<meta name="theme-color" content="#1f1f1f">
-<link rel="icon" href="img/icon.png" type="image/png">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Checklist Bridge">
-<meta property="og:title" content="Checklist Bridge: a checklist for every Claude Code chat">
-<meta property="og:description" content="The things only you can do, and the decisions you can make later, no longer get lost in the chat. For Claude Code, in VS Code or the terminal.">
-<meta property="og:url" content="{{site}}">
-<meta property="og:image" content="{{site}}og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Stop hunting for manual steps in the chat. Two Checklist Bridge checklists next to a Claude chat.">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Checklist Bridge: a checklist for every Claude Code chat">
-<meta name="twitter:description" content="The things only you can do, and the decisions you can make later, no longer get lost in the chat.">
-<meta name="twitter:image" content="{{site}}og.png">
-<script>
-  // Set the theme before the page paints, so a saved choice doesn't flash the other one.
-  try { var t = localStorage.getItem('cb-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
-</script>
-<link rel="stylesheet" href="style.css">
+{{>head}}
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -44,25 +20,7 @@
 </script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to the content</a>
-
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="./"><img src="img/icon.png" alt="" width="26" height="26">Checklist Bridge</a>
-    <nav aria-label="Main">
-      <a class="hide-sm" href="#features">Features</a>
-      <a class="hide-sm" href="#screenshots">Screenshots</a>
-      <a href="#install">Install</a>
-      <a class="hide-sm" href="#faq">FAQ</a>
-      <a class="hide-sm" href="changelog.html">Changelog</a>
-      <a href="https://github.com/Akshat270/checklist-bridge">GitHub</a>
-      <button class="icon-btn" type="button" id="theme" aria-label="Switch between light and dark" title="Switch between light and dark">
-        <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.5 5.5 0 0 1 6.4 2.5a5.5 5.5 0 1 0 7.1 7.1z"/></svg>
-        <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>
-      </button>
-    </nav>
-  </div>
-</header>
+{{>header}}
 
 <main id="main">
 
@@ -78,14 +36,14 @@
         <a class="btn btn-secondary" href="#mod">Get the Claude Code mod</a>
       </div>
       <p class="meta">
-        <a class="pill" href="changelog.html" title="See what changed">v{{version}}</a>
+        <a class="pill" href="{{root}}changelog.html" title="See what changed">v{{version}}</a>
         <span>Free · MIT license · macOS, Windows and Linux</span>
         <a href="https://github.com/Akshat270/checklist-bridge">★ Star on GitHub</a>
       </p>
     </div>
     <div class="hero-shot">
-      <img class="on-dark" src="img/checklist-dark.png" width="840" height="1946" alt="A checklist in VS Code: an urgent task pinned at the top, grouped tasks below, and a progress bar">
-      <img class="on-light" src="img/checklist-light.png" width="840" height="1946" alt="The same checklist in a light theme">
+      <img class="on-dark" src="{{root}}img/checklist-dark.png" width="840" height="1946" alt="A checklist in VS Code: an urgent task pinned at the top, grouped tasks below, and a progress bar">
+      <img class="on-light" src="{{root}}img/checklist-light.png" width="840" height="1946" alt="The same checklist in a light theme">
     </div>
   </div>
 </div>
@@ -116,6 +74,22 @@
   </div>
 </section>
 
+<section id="uses" aria-labelledby="uses-h">
+  <div class="wrap">
+    <div class="head">
+      <h2 id="uses-h">Good for the things Claude can't do itself</h2>
+    </div>
+    <div class="features">
+      <div class="card"><h3>Accounts, keys and dashboards</h3><p>Set up accounts, API keys and environment variables that Claude can't reach, with the exact steps and values to copy.</p></div>
+      <div class="card"><h3>Deploys and launches</h3><p>Steps must happen in order, and some need a quick check from you. Claude lists them as numbered steps.</p></div>
+      <div class="card"><h3>Manual testing</h3><p>Claude lists what to try. You report what happened, with screenshots.</p></div>
+      <div class="card"><h3>Product and design choices</h3><p>Think about it while the code keeps moving. Claude asks in the Decide section and carries on with the rest.</p></div>
+      <div class="card"><h3>Several agents at once</h3><p>Running more than one chat? Each has its own list, so you always know what each one is waiting on.</p></div>
+      <div class="card"><h3>Time away from the keyboard</h3><p>Tell Claude when you'll be back. It does what it safely can and leaves the rest on the checklist.</p></div>
+    </div>
+  </div>
+</section>
+
 <section id="screenshots" aria-labelledby="shots-h">
   <div class="wrap">
     <div class="head">
@@ -125,25 +99,25 @@
 
     <div class="shots">
       <figure class="shot">
-        <a href="img/checklist-dark.png"><img src="img/checklist-dark.png" width="840" height="1946" loading="lazy" alt="An urgent task pinned at the top, grouped tasks below, and a progress bar"></a>
+        <a href="{{root}}img/checklist-dark.png"><img src="{{root}}img/checklist-dark.png" width="840" height="1946" loading="lazy" alt="An urgent task pinned at the top, grouped tasks below, and a progress bar"></a>
         <figcaption><b>The next task stands out</b>Open and highlighted. Urgent ones turn red.</figcaption>
       </figure>
       <figure class="shot">
-        <a href="img/checklist-steps.png"><img src="img/checklist-steps.png" width="840" height="1912" loading="lazy" alt="A roadmap in three phases with numbered steps; the next step is open and shows a command to copy"></a>
+        <a href="{{root}}img/checklist-steps.png"><img src="{{root}}img/checklist-steps.png" width="840" height="1912" loading="lazy" alt="A roadmap in three phases with numbered steps; the next step is open and shows a command to copy"></a>
         <figcaption><b>Steps in order</b>Phases, numbered steps and a command to copy.</figcaption>
       </figure>
       <figure class="shot">
-        <a href="img/checklist-decide.png"><img src="img/checklist-decide.png" width="840" height="2836" loading="lazy" alt="The Decide section: an urgent question about payment gateways with Claude's pick highlighted"></a>
+        <a href="{{root}}img/checklist-decide.png"><img src="{{root}}img/checklist-decide.png" width="840" height="2836" loading="lazy" alt="The Decide section: an urgent question about payment gateways with Claude's pick highlighted"></a>
         <figcaption><b>Questions for later</b>Options, details, and Claude's pick with its reason.</figcaption>
       </figure>
       <figure class="shot">
-        <a href="img/checklist-shared.png"><img src="img/checklist-shared.png" width="840" height="1996" loading="lazy" alt="Several ticked tasks with a Share all bar at the bottom, and the Shared with Claude section"></a>
+        <a href="{{root}}img/checklist-shared.png"><img src="{{root}}img/checklist-shared.png" width="840" height="1996" loading="lazy" alt="Several ticked tasks with a Share all bar at the bottom, and the Shared with Claude section"></a>
         <figcaption><b>You choose what Claude sees</b>Tick, share, and watch what Claude has read.</figcaption>
       </figure>
     </div>
 
     <div class="demo">
-      <img src="img/video-preview.gif" width="540" height="540" loading="lazy" alt="Checklist Bridge in action: Claude adds an urgent task, you tick it, write a note, paste a screenshot and press Share, and Claude reads it">
+      <img src="{{root}}img/video-preview.gif" width="540" height="540" loading="lazy" alt="Checklist Bridge in action: Claude adds an urgent task, you tick it, write a note, paste a screenshot and press Share, and Claude reads it">
       <div>
         <h3>See it in 44 seconds</h3>
         <p>Claude adds an urgent task. You tick it, write a note, paste a screenshot and press <b>Share</b>. Claude reads it and carries on.</p>
@@ -151,6 +125,18 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9l7-4.5z"/></svg>Watch the video</a>
       </div>
     </div>
+  </div>
+</section>
+
+<section id="try" aria-labelledby="try-h" hidden>
+  <div class="wrap">
+    <div class="head">
+      <h2 id="try-h">Try it: you decide what Claude sees</h2>
+      <p>This is a small copy of the checklist. Open a task, tick it, add a note and press <b>Share</b>. Watch the right side: Claude only sees what you shared.</p>
+    </div>
+    <div class="demo-app" id="demo"></div>
+    <div class="sr" id="demo-status" role="status" aria-live="polite"></div>
+    <p class="note">A demo only. Nothing here is sent anywhere, and nothing is saved.</p>
   </div>
 </section>
 
@@ -199,6 +185,22 @@
   </div>
 </section>
 
+<section id="privacy" aria-labelledby="privacy-h">
+  <div class="wrap">
+    <div class="head">
+      <h2 id="privacy-h">Private by design</h2>
+      <p>Checklist Bridge runs next to your code, so it keeps its hands to itself.</p>
+    </div>
+    <div class="privacy">
+      <div class="card"><h3>It stays on your computer</h3><p>Checklists, notes and screenshots are saved on your machine. Claude Code talks to the extension on <code>127.0.0.1</code> only, with a random token.</p></div>
+      <div class="card"><h3>Claude sees only what you share</h3><p>Unshared tasks, drafts and unanswered questions show as "waiting". Screenshots reach Claude only with their task.</p></div>
+      <div class="card"><h3>One network request</h3><p>The extension checks GitHub for updates. You can switch that off. The mod sends nothing over the internet.</p></div>
+      <div class="card"><h3>Updates are checked</h3><p>A downloaded update must match its SHA-256 before it installs. A project can't change where updates come from or which program runs.</p></div>
+    </div>
+    <p class="more"><a class="btn btn-ghost" href="{{root}}docs/privacy-and-safety.html">Read the privacy and safety page</a></p>
+  </div>
+</section>
+
 <section id="faq" aria-labelledby="faq-h">
   <div class="wrap">
     <div class="head"><h2 id="faq-h">Questions people ask</h2></div>
@@ -217,6 +219,20 @@
   </div>
 </section>
 
+<section id="docs" aria-labelledby="docs-h">
+  <div class="wrap">
+    <div class="head"><h2 id="docs-h">Learn more</h2></div>
+    <div class="features">
+      <a class="card linkcard" href="{{root}}docs/getting-started.html"><h3>Getting started</h3><p>Install it and try it in a few minutes.</p></a>
+      <a class="card linkcard" href="{{root}}docs/using-the-checklist.html"><h3>Using the checklist</h3><p>Tasks, sharing, steps, notes and screenshots.</p></a>
+      <a class="card linkcard" href="{{root}}docs/send-now.html"><h3>Send now</h3><p>How an answer reaches Claude right away.</p></a>
+      <a class="card linkcard" href="{{root}}docs/away-mode.html"><h3>Away mode</h3><p>Leave without stalling Claude.</p></a>
+      <a class="card linkcard" href="{{root}}docs/troubleshooting.html"><h3>Troubleshooting</h3><p>Fixes for the problems people hit most.</p></a>
+      <a class="card linkcard" href="{{root}}docs/"><h3>All the docs</h3><p>Commands, settings, the mod and more.</p></a>
+    </div>
+  </div>
+</section>
+
 <section class="closing" aria-labelledby="close-h">
   <div class="wrap">
     <h2 id="close-h">Give your next Claude chat a checklist.</h2>
@@ -231,19 +247,7 @@
 
 </main>
 
-<footer>
-  <div class="wrap">
-    <p>Checklist Bridge v{{version}} · MIT license · Made for Claude Code. Not an official Anthropic product.</p>
-    <ul>
-      <li><a href="https://github.com/Akshat270/checklist-bridge">GitHub</a></li>
-      <li><a href="https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge">Marketplace</a></li>
-      <li><a href="https://github.com/Akshat270/checklist-bridge/wiki">Docs</a></li>
-      <li><a href="changelog.html">Changelog</a></li>
-      <li><a href="https://github.com/Akshat270/checklist-bridge/issues">Issues</a></li>
-    </ul>
-  </div>
-</footer>
-
-<script src="site.js" defer></script>
+{{>footer}}
+<script src="{{root}}demo.js" defer></script>
 </body>
 </html>

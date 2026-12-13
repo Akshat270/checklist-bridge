@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+{{>head}}
+</head>
+<body>
+{{>header}}
+
+<main id="main" class="docs">
+  <div class="wrap docs-grid">
+    <nav class="docnav" aria-label="Documentation">
+      {{sidebar}}
+    </nav>
+    <article class="doc-body">
+      {{content}}
+      <p class="edit"><a href="{{edit}}">Suggest a change to this page on GitHub</a></p>
+    </article>
+  </div>
+</main>
+
+{{>footer}}
+</body>
+</html>
