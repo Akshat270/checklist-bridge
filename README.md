@@ -248,6 +248,10 @@ Claude gets five tools:
 
 **Something isn't working.** See [Troubleshooting](#troubleshooting), or [open an issue](https://github.com/Akshat270/checklist-bridge/issues).
 
+## Web page and docs
+
+Checklist Bridge has a [web page](https://akshat270.github.io/checklist-bridge/) with screenshots, a small demo you can click through, a comparison of the extension and the mod, and the [docs](https://akshat270.github.io/checklist-bridge/docs/) (the same pages as the wiki). Its [changelog](https://akshat270.github.io/checklist-bridge/changelog.html) and the newest version are filled in from this repo, so they stay current.
+
 ## Help it grow
 
 If Checklist Bridge saves you time, a [review on the Marketplace](https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge&ssr=false#review-details) or a star on [GitHub](https://github.com/Akshat270/checklist-bridge) helps other people find it. Ideas and bug reports are welcome in [issues](https://github.com/Akshat270/checklist-bridge/issues).
@@ -256,7 +260,9 @@ If Checklist Bridge saves you time, a [review on the Marketplace](https://market
 
 Everything stays on your computer. Checklists, notes and screenshots are stored in VS Code's own storage for the workspace. The mod keeps its checklists in `~/.checklist-bridge/mod` and its screenshots as image files on your disk. Claude Code talks to the extension over `127.0.0.1` only, with a random token. Screenshots reach Claude only when you share the task they're attached to.
 
-The one network request the extension makes is the update check described below. You can switch it off.
+The one network request the extension makes is the update check described below. You can switch it off. The mod sends nothing over the internet.
+
+The [web page](https://akshat270.github.io/checklist-bridge/) is separate from the extension and the mod. It counts visits with [GoatCounter](https://www.goatcounter.com), without cookies or personal data. Nothing in the extension or the mod does this.
 
 ## Updates
 
@@ -308,6 +314,16 @@ python3 scripts/release.py "what changed"   # packages releases/*.vsix and updat
 Pushing a new `latest.json` to `main` publishes that `.vsix` to the Marketplace through `.github/workflows/publish.yml`, using the `VSCE_PAT` repository secret.
 
 Without `npm install`, you can build against the bundled type stub with `npx tsc -p tsconfig.offline.json`.
+
+### The web page
+
+The page is in `site/`. To see it on your computer:
+
+```
+node scripts/build-site.js    # builds it into _site/
+```
+
+Then open `_site/index.html` in a browser. It needs no packages. The docs pages come from `wiki/`, and the changelog and version come from `CHANGELOG.md` and `latest.json`. GitHub publishes the page after a change reaches `main`.
 
 ### Tests
 

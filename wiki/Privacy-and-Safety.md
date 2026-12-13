@@ -12,6 +12,10 @@
 
 The extension checks for updates. It reads `latest.json` from the GitHub repo. Turn it off with `checklistBridge.autoUpdate`.
 
+## The web page
+
+The [web page](https://akshat270.github.io/checklist-bridge/) is separate from the extension and the mod. It counts visits with [GoatCounter](https://www.goatcounter.com), without cookies or personal data. The extension and the mod do not.
+
 ## Updates are checked
 
 A downloaded update is checked against the SHA-256 in `latest.json` before it is installed.
