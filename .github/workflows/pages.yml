@@ -1,6 +1,10 @@
 # Publishes the web page (site/) to GitHub Pages after a change reaches main.
 # The page is built by scripts/build-site.js: it fills in the current version from latest.json and
-# turns CHANGELOG.md into the changelog page, so a release updates the page too.
+# turns CHANGELOG.md into the changelog page and wiki/ into the docs pages, so a release or a wiki edit updates
+# the page too.
+#
+# Visit counts (optional): create a free GoatCounter site, then add its code as a repository variable named
+# GOATCOUNTER_CODE (Settings > Secrets and variables > Actions > Variables). Without it, the page counts nothing.
 #
 # One-time setup by the owner: Settings > Pages > Build and deployment > Source: GitHub Actions.
 name: Web page
@@ -11,6 +15,7 @@ on:
     paths:
       - 'site/**'
       - 'docs/**'
+      - 'wiki/**'
       - 'media/icon.png'
       - 'CHANGELOG.md'
       - 'latest.json'
@@ -40,6 +45,8 @@ jobs:
         with:
           node-version: 20
       - run: node scripts/build-site.js _site
+        env:
+          GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

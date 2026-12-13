@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Checklist Bridge now has a web page, at akshat270.github.io/checklist-bridge. It shows what the extension and the mod do, how to install each, and the changelog.
+- The web page has a small demo you can try, a privacy page, and the docs from the wiki. It also shows the newest version in a bar you can close.
 - **Changed (the mod):** Claude Code now asks before Claude opens a screenshot you shared, like it does for any file outside your project. The mod no longer answers that question for you. To stop the question, add `"Read(~/.checklist-bridge/**)"` to `permissions.allow` in your Claude Code settings.
 - The mod's README now lists everything it saves, reads, runs and connects to.
 

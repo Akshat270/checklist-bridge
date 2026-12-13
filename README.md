@@ -15,7 +15,7 @@ The things only you can do, and the decisions you can make later, no longer get 
   <img alt="macOS, Windows and Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-supported-lightgrey">
 </p>
 
-<p align="center"><a href="https://akshat270.github.io/checklist-bridge/"><b>Web page</b></a> · <a href="https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge">Marketplace</a> · <a href="https://github.com/Akshat270/checklist-bridge/wiki">Docs</a> · <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><a href="https://akshat270.github.io/checklist-bridge/"><b>Web page</b></a> · <a href="https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge">Marketplace</a> · <a href="https://akshat270.github.io/checklist-bridge/docs/">Docs</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
 When Claude Code needs you to do something by hand, like create an API key, run a command, click through a dashboard or test a page, it usually buries the steps in a long chat. Checklist Bridge puts them in a checklist next to the chat instead. Claude adds tasks while you keep talking. You tick them off, write a note or paste a screenshot, and press **Share** when a task is ready. Claude can read only the tasks you've shared, so it never assumes you did something you haven't.
 

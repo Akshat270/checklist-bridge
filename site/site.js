@@ -1,4 +1,4 @@
-// Two small things: the light/dark toggle, and the copy buttons. The page works without this file.
+// Three small things: the light/dark toggle, the copy buttons and the release bar. The page works without this file.
 (function () {
   var root = document.documentElement;
 
@@ -22,18 +22,33 @@
     });
   }
 
-  document.querySelectorAll('button[data-copy]').forEach(function (btn) {
+  // One listener for every copy button, including the ones the demo draws later.
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('button[data-copy]');
+    if (!btn) return;
     var label = btn.querySelector('span');
-    var idle = label ? label.textContent : '';
-    btn.addEventListener('click', function () {
-      copyText(btn.dataset.copy).then(function () {
-        btn.classList.add('copied');
-        if (label) label.textContent = 'Copied';
-      }, function () {
-        if (label) label.textContent = 'Press Ctrl+C';
-      }).then(function () {
-        setTimeout(function () { btn.classList.remove('copied'); if (label) label.textContent = idle; }, 1800);
-      });
+    var idle = btn.getAttribute('data-idle') || (label ? label.textContent : '');
+    btn.setAttribute('data-idle', idle);
+    copyText(btn.dataset.copy).then(function () {
+      btn.classList.add('copied');
+      if (label) label.textContent = 'Copied';
+    }, function () {
+      if (label) label.textContent = 'Press Ctrl+C';
+    }).then(function () {
+      setTimeout(function () { btn.classList.remove('copied'); if (label) label.textContent = idle; }, 1800);
     });
   });
+
+  // The "new version" bar shows until it is dismissed, and comes back with the next version.
+  var bar = document.getElementById('announce');
+  if (bar) {
+    var seen = '';
+    try { seen = localStorage.getItem('cb-announce') || ''; } catch (e) {}
+    if (seen !== bar.dataset.version) bar.hidden = false;
+    var close = document.getElementById('announce-close');
+    if (close) close.addEventListener('click', function () {
+      bar.hidden = true;
+      try { localStorage.setItem('cb-announce', bar.dataset.version); } catch (e) {}
+    });
+  }
 })();
