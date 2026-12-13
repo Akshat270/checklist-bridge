@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog · Checklist Bridge</title>
+<meta name="description" content="What changed in each version of Checklist Bridge, the checklist for every Claude Code chat.">
+<link rel="canonical" href="{{site}}changelog.html">
+<meta name="theme-color" content="#1f1f1f">
+<link rel="icon" href="img/icon.png" type="image/png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Checklist Bridge">
+<meta property="og:title" content="Checklist Bridge changelog">
+<meta property="og:description" content="What changed in each version of Checklist Bridge.">
+<meta property="og:url" content="{{site}}changelog.html">
+<meta property="og:image" content="{{site}}og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{{site}}og.png">
+<script>
+  try { var t = localStorage.getItem('cb-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="img/icon.png" alt="" width="26" height="26">Checklist Bridge</a>
+    <nav aria-label="Main">
+      <a class="hide-sm" href="./#features">Features</a>
+      <a href="./#install">Install</a>
+      <a class="hide-sm" href="./#faq">FAQ</a>
+      <a href="https://github.com/Akshat270/checklist-bridge">GitHub</a>
+      <button class="icon-btn" type="button" id="theme" aria-label="Switch between light and dark" title="Switch between light and dark">
+        <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.5 5.5 0 0 1 6.4 2.5a5.5 5.5 0 1 0 7.1 7.1z"/></svg>
+        <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="doc">
+  <div class="wrap">
+    <h1>Changelog</h1>
+    <p class="intro">What changed in each version. The latest release is <b>v{{version}}</b>. <a href="https://github.com/Akshat270/checklist-bridge/blob/main/CHANGELOG.md">Read it on GitHub</a>.</p>
+    {{changelog}}
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Checklist Bridge v{{version}} · MIT license · Made for Claude Code. Not an official Anthropic product.</p>
+    <ul>
+      <li><a href="./">Home</a></li>
+      <li><a href="https://github.com/Akshat270/checklist-bridge">GitHub</a></li>
+      <li><a href="https://marketplace.visualstudio.com/items?itemName=Akshat270.checklist-bridge">Marketplace</a></li>
+      <li><a href="https://github.com/Akshat270/checklist-bridge/issues">Issues</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>
