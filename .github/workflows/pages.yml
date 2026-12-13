@@ -3,8 +3,9 @@
 # turns CHANGELOG.md into the changelog page and wiki/ into the docs pages, so a release or a wiki edit updates
 # the page too.
 #
-# Visit counts (optional): create a free GoatCounter site, then add its code as a repository variable named
-# GOATCOUNTER_CODE (Settings > Secrets and variables > Actions > Variables). Without it, the page counts nothing.
+# Visit counts: GoatCounter site "checklist-bridge". The code is public (it is in the page's source), so it is
+# the default here. To use another site, set a repository variable named GOATCOUNTER_CODE (Settings >
+# Secrets and variables > Actions > Variables). To stop counting, delete the GOATCOUNTER_CODE line below.
 #
 # One-time setup by the owner: Settings > Pages > Build and deployment > Source: GitHub Actions.
 name: Web page
@@ -46,7 +47,7 @@ jobs:
           node-version: 20
       - run: node scripts/build-site.js _site
         env:
-          GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE }}
+          GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE != '' && vars.GOATCOUNTER_CODE || 'checklist-bridge' }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
